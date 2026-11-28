@@ -45,10 +45,6 @@ Unpack the .zip file:
 * **ChartPlayer**: the application. Run ChartPlayer from that folder (you may have to make it executable: `chmod u+x ChartPlayer`). It plays through JACK or ALSA.
 * **clap** and **vst3**: the plugin. Copy the **ChartPlayerPlugin** folder to ~/.clap, or **ChartPlayerPlugin.vst3** to ~/.vst3. The plugin needs the [.NET 10 Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) installed.
 
-## MacOS Note
-
-If you are running on an Arm Mac, and the Arm64 build does not work - try the x64 build with [Rosetta](https://en.wikipedia.org/wiki/Rosetta_(software)).
-
 # Where to get songs
 
 ChartPlayer plays songs in tne [OpenSongChart](https://github.com/mikeoliphant/OpenSongChart) format. There is a [ChartConverter tool for converting songs from other formats](https://github.com/mikeoliphant/ChartConverter).
