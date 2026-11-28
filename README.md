@@ -34,7 +34,7 @@ Or unpack the .zip file instead:
 * **ChartPlayer**: the application. Run ChartPlayer.exe from that folder.
 * **clap** and **vst3**: the plugin. Copy the **ChartPlayerPlugin** folder to "C:\Program Files\Common Files\CLAP", or **ChartPlayerPlugin.vst3** to "C:\Program Files\Common Files\VST3".
 
-# Running under Jack in Linux or MacOS
+# Running under Jack in Linux
 
 If you had an older version of ChartPlayer installed, remove its "ChartPlayer" folder from your VST3 folder.
 
