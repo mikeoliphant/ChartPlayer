@@ -8,9 +8,9 @@
 # given, it must be v<version>. A version with a suffix (0.1.0-beta.1) makes a pre-release.
 #
 # The tag is made on the commit the workflow runs on, and pushed only once every platform is built, so a failed run
-# leaves nothing behind. A tag already on this commit is reused; one on another commit is refused (the version wasn't
-# bumped). To release an existing tag, choose the tag in "Use workflow from". A tag that already has a release (a
-# draft or published) is refused: delete a draft on GitHub to run again, so its notes aren't lost to a rerun.
+# leaves nothing behind. A tag that already has a release (a draft or published) is refused: delete a draft on GitHub
+# to run again, so its notes aren't lost to a rerun. A tag without one (left by a deleted draft) is reused, and moved
+# to this commit if it's on another, so an unreleased version can be rebuilt from newer commits.
 name: Release
 
 on:
@@ -84,15 +84,16 @@ jobs:
 
         rm release.json
 
+        # With no release on it, an existing tag is one a deleted draft left behind: it's reused, moved here if need be
         sha=$(git rev-parse HEAD)
         if existing=$(git rev-parse -q --verify "refs/tags/$tag^{commit}"); then
           if [ "$existing" != "$sha" ]; then
-            echo "$tag is on $existing, not this commit ($sha): bump the project's version, or run this from the tag."
-            exit 1
+            echo "$tag is on $existing, with no release: it will be moved to this commit ($sha)."
+            new_tag=true
+          else
+            echo "$tag is already on this commit: reusing it."
+            new_tag=false
           fi
-
-          echo "$tag is already on this commit: reusing it."
-          new_tag=false
         else
           echo "$tag is new: it will be made on $sha."
           new_tag=true
@@ -139,9 +140,10 @@ jobs:
     - name: Push the tag
       if: needs.check.outputs.new_tag == 'true'
       run: |
-        git tag "$TAG" "$SHA"
+        # Forced: a tag left by a deleted draft is moved (the check found no release on it)
+        git tag -f "$TAG" "$SHA"
 
-        git push origin "refs/tags/$TAG"
+        git push --force origin "refs/tags/$TAG"
 
     - name: Create the draft release
       run: |
