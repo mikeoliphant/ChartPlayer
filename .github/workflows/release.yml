@@ -1,5 +1,5 @@
 # Makes a release, by hand (Actions > Release > Run workflow): builds ChartPlayer's packages (package.yml: the
-# application and the plugin as CLAP and VST3, a zip for Windows and one for Linux, and the Windows installer) and
+# application and the plugin as CLAP and VST3, a zip for Windows and a tarball for Linux, and the Windows installer) and
 # creates a draft GitHub release on the tag v<version>, with the packages attached and no notes. Write the notes and
 # publish it on GitHub.
 #
@@ -150,7 +150,7 @@ jobs:
         flags=()
         if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
 
-        assets=(packages/ChartPlayer-"$VERSION"-win-x64.zip packages/ChartPlayer-"$VERSION"-linux-x64.zip
+        assets=(packages/ChartPlayer-"$VERSION"-win-x64.zip packages/ChartPlayer-"$VERSION"-linux-x64.tar.gz
                 packages/ChartPlayer-"$VERSION"-setup.exe)
         for f in "${assets[@]}"; do
           [ -f "$f" ] || { echo "missing $f"; ls packages; exit 1; }

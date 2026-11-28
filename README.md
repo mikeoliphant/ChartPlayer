@@ -40,9 +40,9 @@ If you had an older version of ChartPlayer installed, remove its "ChartPlayer" f
 
 # Installing on Linux
 
-Unpack the .zip file:
+Unpack the .tar.gz file (`tar -xzf ChartPlayer-<version>-linux-x64.tar.gz`):
 
-* **ChartPlayer**: the application. Run ChartPlayer from that folder (you may have to make it executable: `chmod u+x ChartPlayer`). It plays through JACK or ALSA.
+* **ChartPlayer**: the application. Run ChartPlayer from that folder. It plays through JACK or ALSA.
 * **clap** and **vst3**: the plugin. Copy the **ChartPlayerPlugin** folder to ~/.clap, or **ChartPlayerPlugin.vst3** to ~/.vst3. The plugin needs the [.NET 10 Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) installed.
 
 # Where to get songs

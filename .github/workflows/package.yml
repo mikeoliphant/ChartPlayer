@@ -1,5 +1,5 @@
 # Builds ChartPlayer's packages on each platform, called by the Build and Release workflows: the application and the
-# plugin (CLAP and VST3), as a zip per platform, and a Windows installer. Each platform is built on its own runner: the
+# plugin (CLAP and VST3), as a zip on Windows and a tarball on Linux, and a Windows installer. Each platform is built on its own runner: the
 # plugin's adapters are native code (AudioPlugSharp's, built here with CMake), and the standalone host's framework
 # references depend on the build machine's OS.
 #
@@ -9,7 +9,8 @@
 #   vst3/ChartPlayerPlugin.vst3/  the VST3 plugin
 #   README.txt
 #
-# The artifacts are package-<rid>: ChartPlayer-<version>-<rid>.zip, and ChartPlayer-<version>-setup.exe on Windows.
+# The artifacts are package-<rid>: ChartPlayer-<version>-win-x64.zip and ChartPlayer-<version>-setup.exe on Windows,
+# ChartPlayer-<version>-linux-x64.tar.gz on Linux.
 name: Package
 
 on:
@@ -63,10 +64,10 @@ jobs:
 
     - name: Linux packages
       if: runner.os == 'Linux'
-      # X11 for the adapters, FreeType for the image processors' fonts, zip (keeps the executable's permissions)
+      # X11 for the adapters, FreeType for the image processors' fonts
       run: |
         sudo apt-get update
-        sudo apt-get install -y libx11-dev libfreetype6 zip
+        sudo apt-get install -y libx11-dev libfreetype6
 
     - name: Install Inno Setup
       if: runner.os == 'Windows'
@@ -125,13 +126,19 @@ jobs:
 
         cp Packaging/README.txt stage/
 
-    - name: Zip
+    # A zip on Windows; a tarball on Linux, which keeps the executable's permissions (set here, to be sure)
+    - name: Archive
       working-directory: stage
       run: |
-        zipfile="../packages/ChartPlayer-$VERSION-$RID.zip"
         mkdir -p ../packages
 
-        if [ "$RUNNER_OS" = "Windows" ]; then 7z a -tzip "$zipfile" .; else zip -qr "$zipfile" .; fi
+        if [ "$RUNNER_OS" = "Windows" ]; then
+          7z a -tzip "../packages/ChartPlayer-$VERSION-$RID.zip" .
+        else
+          chmod +x ChartPlayer/ChartPlayer
+
+          tar -czf "../packages/ChartPlayer-$VERSION-$RID.tar.gz" --owner=0 --group=0 *
+        fi
 
     - name: Installer
       if: runner.os == 'Windows'
