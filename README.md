@@ -19,7 +19,11 @@ It runs as an application, or as a plugin (CLAP or VST3) inside your DAW so that
 
 # Platforms Supported
 
+<<<<<<< HEAD
 ChartPlayer runs on Windows (x64) and Linux (x64). macOS isn't supported for now.
+=======
+ChartPlayer runs on Windows and Linux.
+>>>>>>> e00b2e0f8342bf185949dd221a30e46d1aa23488
 
 # Downloading
 
@@ -47,6 +51,19 @@ Unpack the .zip file:
 
 ChartPlayer needs [zenity](https://gitlab.gnome.org/GNOME/zenity) installed (or kdialog on KDE) to show its file and folder dialogs, such as the one for selecting your song folder.
 
+<<<<<<< HEAD
+=======
+# Running under Jack in Linux
+
+Unpack the .zip file and run "ChartPlayerJack" from the resulting folder (you will likely have to make it executable:
+
+```
+chmod u+x ChartPlayerJack
+```
+
+You need to have a running [Jack](https://jackaudio.org/) instance for it to work. It will attempt to connect to your jack input/output ports.
+
+>>>>>>> e00b2e0f8342bf185949dd221a30e46d1aa23488
 For speed/pitch shifting to work, you need to have Rubber Band (librubberband2) installed.
 
 # Where to get songs
