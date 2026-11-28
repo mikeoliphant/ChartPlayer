@@ -284,8 +284,33 @@ namespace ChartPlayer
                 {
                     ChartPlayerGame.Instance.Plugin.IsMouseVisible = true;
 
-                    Layout.Current.ShowPopup(new HelpDialog(new TextBlock("<Space> to pause/resume.\n\nClick song outline at top of screen to skip to phrase.\n\nShift Click song outline to seek to exact position.\n\n" +
-                        "Left/Right arrows to move forward/back.\n\n[ ] keys to toggle loop markers and loop section.")));
+                    // As for Options: the song waits while the help is read
+                    if ((songPlayer != null) && !songPlayer.Paused)
+                        TogglePaused();
+
+                    Layout.Current.ShowPopup(new HelpDialog(
+                        new HelpSection("Playback")
+                            .Add("Space, click", "Pause / resume")
+                            .Add("Drag", "Scrub")
+                            .Add("Left / Right", "Step back / forward")
+                            .Add("Wheel", "Step back / forward")
+                            .Add("Esc", "Song list"),
+                        new HelpSection("Song outline (top)")
+                            .Add("Click", "Go to a section")
+                            .Add("Shift+click", "Go to that point")
+                            .Add("Double-click", "Loop a section, or stop"),
+                        new HelpSection("Looping")
+                            .Add("[", "Loop start (set / clear)")
+                            .Add("]", "Loop end (set / clear)"),
+                        new HelpSection("Bottom bar")
+                            .Add("Speed", "Slow down (same pitch)")
+                            .Add("- 0 +", "Transpose (semitones)")
+                            .Add("Notes", "Hide notes (guitar, bass)")
+                            .Add("Tuner", "Tuner (guitar, bass)")
+                            .Add("Score", "Notes hit / played")
+                            .Add("Options", "Song folder, display, audio"),
+                        new HelpSection("Window")
+                            .Add("F11, Alt+Enter", "Fullscreen")));
                 }
             };
             leftButtonStack.Children.Add(helpButton);

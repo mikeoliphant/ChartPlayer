@@ -197,7 +197,30 @@ namespace ChartPlayer
                 Text = "?",
                 Action = delegate
                 {
-                    Layout.Current.ShowPopup(new HelpDialog(new TextBlock("Click to select song.\n\nDrag to scroll, or use arrow keys and page up/down.\n\nClick column titles to sort.")));
+                    Layout.Current.ShowPopup(new HelpDialog(
+                        new HelpSection("Choosing a song")
+                            .Add("Click", "Select (again to play)")
+                            .Add("Enter", "Play")
+                            .Add("Play", "Play that arrangement")
+                            .Add("Lead ... Keys", "Songs for that instrument")
+                            .Add("ReScan", "Find new songs"),
+                        new HelpSection("Moving through the list")
+                            .Add("Drag, wheel", "Scroll")
+                            .Add("Up / Down", "Previous / next")
+                            .Add("PgUp / PgDn", "Page up / down")
+                            .Add("Home / End", "First / last")
+                            .Add("Tom 1 / Tom 2", "Page up / down (drums)")
+                            .Add("Column title", "Sort (again to reverse)"),
+                        new HelpSection("Columns")
+                            .Add("Parts", "Instruments in the song")
+                            .Add("Diff, Plays", "For this instrument")
+                            .Add("Tuning", "C2: capo 2. *: not A440"),
+                        new HelpSection("Favorites and tags")
+                            .Add("* or Shift+8", "Favorite on / off")
+                            .Add("+Tag", "Add a tag")
+                            .Add("Tag", "Click to remove")
+                            .Add("Filter", "Favorites or a tag only")
+                            .Add("Instrument", "This instrument's tags, or all")));
                 }
             });
             buttonInputStack.AddInput(new DialogInput { Text = "Close", Action = Close });
