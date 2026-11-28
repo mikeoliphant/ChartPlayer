@@ -8,7 +8,12 @@ namespace ChartPlayer
         [STAThread]
         static void Main()
         {
-            StandaloneHost.ForPlugin<ChartPlayerPlugin>().Run();
+            // The audio settings open from ChartPlayer's options, not the status strip
+            StandaloneHost host = StandaloneHost.ForPlugin<ChartPlayerPlugin>();
+
+            host.StatusStripMode = StatusStripMode.WhenNeeded;
+
+            host.Run();
         }
     }
 }

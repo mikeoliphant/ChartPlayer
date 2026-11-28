@@ -5,6 +5,7 @@ using System.Data;
 using System.Linq;
 using System.Media;
 using System.Reflection;
+using AudioPlugSharp;
 using SongFormat;
 using UILayout;
 
@@ -100,6 +101,16 @@ namespace ChartPlayer
             vStack.Children.Add(CreateTextToggleOption("LeftyMode", newSettings, "Guitar Orientation:", "Left Handed", "Right Handed", highlightOn: false));
             vStack.Children.Add(CreateFloatOption("UIScale", newSettings, "User Interface Scale", 0.25f, 3.0f, 2));
             vStack.Children.Add(CreateTextToggleOption("MutePartStems", newSettings, "Mute current part stems: ", "Yes", "No"));
+
+            // Running as an app of its own (not in a DAW): the audio device is ours to choose
+            if (ChartPlayerGame.Instance.Plugin.Host is IStandaloneHost standaloneHost)
+            {
+                vStack.Children.Add(new TextButton("Audio Settings")
+                {
+                    HorizontalAlignment = EHorizontalAlignment.Right,
+                    ClickAction = standaloneHost.ShowAudioSettings
+                });
+            }
 
             return vStack;
         }

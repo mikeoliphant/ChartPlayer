@@ -2,19 +2,23 @@
 
 ## Installing
 
-Make sure that the ChartPlayer folder is installed where your DAW looks for VST3 plugins. Normally this is "**C:\Program Files\Common Files\VST3**".
+Make sure that the plugin is installed where your DAW looks for plugins: "**ChartPlayerPlugin**" in your CLAP folder, or "**ChartPlayerPlugin.vst3**" in your VST3 folder. On Windows, these are normally "**C:\Program Files\Common Files\CLAP**" and "**C:\Program Files\Common Files\VST3**" (the installer puts them there). On Linux, they are "**~/.clap**" and "**~/.vst3**".
 
-Also ensure that you have .NET 8.0 installed on your system. You can get it here:
+If you had an older version of ChartPlayer installed, remove its "**ChartPlayer**" folder from your VST3 folder, so your DAW doesn't find it twice.
 
-https://dotnet.microsoft.com/en-us/download/dotnet/8.0
+The plugin needs .NET 10 installed on your system (the .NET Desktop Runtime on Windows, the .NET Runtime on Linux). You can get it here:
+
+https://dotnet.microsoft.com/en-us/download/dotnet/10.0
+
+The ChartPlayer application doesn't need .NET installed.
 
 ## ChartPlayer Plugin Doesn't Scan in DAW
 
-If your DAW isn't loading the plugin, first make sure that you had it re-scan plugins after installing .net 8.0
+If your DAW isn't loading the plugin, first make sure that you had it re-scan plugins after installing .NET 10.
 
 If you are still having trouble, please check for log files here:
 
-"**%appdata%\AudioPlugSharp**"
+"**%appdata%\AudioPlugSharp**" on Windows, "**~/.config/AudioPlugSharp**" on Linux
 
 Error messages here can help track down the problem.
 

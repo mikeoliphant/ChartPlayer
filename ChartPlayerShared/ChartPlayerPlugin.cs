@@ -36,6 +36,9 @@ namespace ChartPlayer
             // Unique 64bit ID for the plugin
             PluginID = 0x5DE6625BF8214E2F;
 
+            // Drum kits play ChartPlayer through MIDI note input
+            HasMidiInput = true;
+
             //Logger.ImmediateMode = true;
 
             EditorWidth = 1024;
