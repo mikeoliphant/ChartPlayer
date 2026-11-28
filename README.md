@@ -19,11 +19,7 @@ It runs as an application, or as a plugin (CLAP or VST3) inside your DAW so that
 
 # Platforms Supported
 
-<<<<<<< HEAD
-ChartPlayer runs on Windows (x64) and Linux (x64). macOS isn't supported for now.
-=======
 ChartPlayer runs on Windows and Linux.
->>>>>>> e00b2e0f8342bf185949dd221a30e46d1aa23488
 
 # Downloading
 
@@ -38,7 +34,7 @@ Or unpack the .zip file instead:
 * **ChartPlayer**: the application. Run ChartPlayer.exe from that folder.
 * **clap** and **vst3**: the plugin. Copy the **ChartPlayerPlugin** folder to "C:\Program Files\Common Files\CLAP", or **ChartPlayerPlugin.vst3** to "C:\Program Files\Common Files\VST3".
 
-The plugin needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) installed. The application doesn't need .NET installed.
+# Running under Jack in Linux or MacOS
 
 If you had an older version of ChartPlayer installed, remove its "ChartPlayer" folder from your VST3 folder.
 
@@ -49,22 +45,9 @@ Unpack the .zip file:
 * **ChartPlayer**: the application. Run ChartPlayer from that folder (you may have to make it executable: `chmod u+x ChartPlayer`). It plays through JACK or ALSA.
 * **clap** and **vst3**: the plugin. Copy the **ChartPlayerPlugin** folder to ~/.clap, or **ChartPlayerPlugin.vst3** to ~/.vst3. The plugin needs the [.NET 10 Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) installed.
 
-ChartPlayer needs [zenity](https://gitlab.gnome.org/GNOME/zenity) installed (or kdialog on KDE) to show its file and folder dialogs, such as the one for selecting your song folder.
+## MacOS Note
 
-<<<<<<< HEAD
-=======
-# Running under Jack in Linux
-
-Unpack the .zip file and run "ChartPlayerJack" from the resulting folder (you will likely have to make it executable:
-
-```
-chmod u+x ChartPlayerJack
-```
-
-You need to have a running [Jack](https://jackaudio.org/) instance for it to work. It will attempt to connect to your jack input/output ports.
-
->>>>>>> e00b2e0f8342bf185949dd221a30e46d1aa23488
-For speed/pitch shifting to work, you need to have Rubber Band (librubberband2) installed.
+If you are running on an Arm Mac, and the Arm64 build does not work - try the x64 build with [Rosetta](https://en.wikipedia.org/wiki/Rosetta_(software)).
 
 # Where to get songs
 
