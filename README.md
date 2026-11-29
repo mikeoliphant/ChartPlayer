@@ -4,7 +4,7 @@ ChartPlayer is a cross-platform application for playing along to charts in [Open
 
 It runs as an application, or as a plugin (CLAP or VST3) inside your DAW so that you can use any other plugin you like (ie: guitar amp simulation) for your instrument sounds.
 
-<img width="1707" height="1006" alt="Image" src="https://github.com/user-attachments/assets/4bc3a62d-64af-4820-be7d-8f8b173f5639" />
+<img width="1709" height="1026" alt="ChartPlayer" src="https://github.com/user-attachments/assets/33707f01-6cd1-44c5-b855-0eed3ed742ea" />
 
 # Features
 
