@@ -130,8 +130,8 @@ namespace ChartPlayer
 
             float imageScale = 0.03f;
 
-            float minX = (float)keyCenter - ((float)image.Width * imageScale);
-            float maxX = (float)keyCenter + ((float)image.Width * imageScale);
+            float minX = (float)keyCenter - (image.LogicalWidth * imageScale);
+            float maxX = (float)keyCenter + (image.LogicalWidth * imageScale);
 
             DrawQuad(image, new Vector3(minX, height, startTime), color, new Vector3(minX, height, endTime), color, new Vector3(maxX, height, endTime), color, new Vector3(maxX, height, startTime), color);
         }
@@ -144,8 +144,8 @@ namespace ChartPlayer
 
             UIImage image = Layout.Current.GetImage("HorizontalFretLine");
 
-            float minZ = time + ((float)image.Height * imageScale);
-            float maxZ = time - ((float)image.Height * imageScale);
+            float minZ = time + (image.LogicalHeight * imageScale);
+            float maxZ = time - (image.LogicalHeight * imageScale);
 
             DrawQuad(image, new Vector3(startKey, heightOffset, minZ), color, new Vector3(startKey, heightOffset, maxZ), color, new Vector3(endKey, heightOffset, maxZ), color, new Vector3(endKey, heightOffset, minZ), color);
         }
@@ -156,8 +156,8 @@ namespace ChartPlayer
             startTime *= -timeScale;
             endTime *= -timeScale;
 
-            float minX = keyCenter - ((float)image.Width * imageScale);
-            float maxX = keyCenter + ((float)image.Width * imageScale);
+            float minX = keyCenter - (image.LogicalWidth * imageScale);
+            float maxX = keyCenter + (image.LogicalWidth * imageScale);
 
             DrawQuad(image, new Vector3(minX, heightOffset, startTime), color, new Vector3(minX, heightOffset, endTime), color, new Vector3(maxX, heightOffset, endTime), color, new Vector3(maxX, heightOffset, startTime), color);
         }

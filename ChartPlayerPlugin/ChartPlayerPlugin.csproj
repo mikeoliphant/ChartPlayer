@@ -20,22 +20,35 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
-		<PackageReference Include="MonoGame.Content.Builder.Task" Version="3.8.6.1" />
 		<PackageReference Include="NVorbis" Version="0.9.1" />
 		<PackageReference Include="RubberBandSharp" Version="0.0.6" />
 	</ItemGroup>
 	<ItemGroup>
+		<!-- AudioPlugSharp and its UILayout editor glue. The adapter's bridge provides the one shared AudioPlugSharp.dll at
+		     run time. -->
 		<ProjectReference Include="..\Dependencies\AudioPlugSharp\AudioPlugSharpUILayout\AudioPlugSharpUILayout.csproj" />
 		<ProjectReference Include="..\Dependencies\AudioPlugSharp\AudioPlugSharp\AudioPlugSharp.csproj" />
-		<ProjectReference Include="..\Dependencies\AudioPlugSharp\Dependencies\UILayout\UILayout.MonoGame.Embedded\UILayout.MonoGame.Embedded.csproj" />
+		<ProjectReference Include="..\Dependencies\AudioPlugSharp\Dependencies\UILayout\UILayout.MonoGame\UILayout.MonoGame.csproj" />
 		<ProjectReference Include="..\Dependencies\PitchDetect\PitchDetect\PitchDetect.csproj" />
-		<!-- AudioPlugSharp (crossplatform branch) and its UILayout editor glue. The adapter's bridge provides the one shared
-		     AudioPlugSharp.dll at run time. -->
 	</ItemGroup>
-	<Target Name="RestoreDotnetTools" BeforeTargets="Restore">
-		<Message Text="Restoring dotnet tools" Importance="High" />
-		<Exec Command="dotnet tool restore" />
-	</Target>
+
+	<!--
+		The images: rendered with UILayout's and AudioPlugSharpUILayout's into one set of sheets, embedded here
+		(ChartPlayerGame sets Layout.ImageAssembly). 2048-pixel sheets: the 3D scene draws every highway quad with the
+		texture of the sheet's white pixel, so its images must share a sheet with it.
+	-->
+	<PropertyGroup>
+		<ImageSheetIncludeReferences>true</ImageSheetIncludeReferences>
+		<ImageSheetMaxSize>2048</ImageSheetMaxSize>
+	</PropertyGroup>
+
+	<!-- ChartPlayer's own images, in code: the note highway's need drop shadows -->
+	<ItemGroup>
+		<ImageSetProject Include="..\ChartPlayerImages\ChartPlayerImages.csproj" />
+	</ItemGroup>
+
+	<Import Project="..\Dependencies\AudioPlugSharp\Dependencies\UILayout\UILayout.ImageSheetProcessor\ImageSheets.targets" />
+
 	<Import Project="..\ChartPlayerShared\ChartPlayerShared.projitems" Label="Shared" />
 	<Import Project="..\Dependencies\OpenSongChart\SongFormat\SongFormat.projitems" Label="Shared" />
 	<Import Project="..\Dependencies\AudioPlugSharp\AudioPlugSharpBridge\build\InRepo.targets" />

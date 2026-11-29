@@ -196,8 +196,8 @@ namespace ChartPlayer
 
             UIImage image = Layout.Current.GetImage("HorizontalFretLine");
 
-            float minZ = time + ((float)image.Height * imageScale);
-            float maxZ = time - ((float)image.Height * imageScale);
+            float minZ = time + (image.LogicalHeight * imageScale);
+            float maxZ = time - (image.LogicalHeight * imageScale);
 
             DrawQuad(image, new Vector3(startX, heightOffset, minZ), color, new Vector3(startX, heightOffset, maxZ), color, new Vector3(endX, heightOffset, maxZ), color, new Vector3(endX, heightOffset, minZ), color);
         }

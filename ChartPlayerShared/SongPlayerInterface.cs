@@ -106,7 +106,7 @@ namespace ChartPlayer
                 songList.SongList.CurrentSortReverse = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.SongListSortReversed;
             }
 
-            ChartPlayerGame.Instance.Scale = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.UIScale;
+            ChartPlayerGame.Instance.Scale = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.InterfaceSize;
 
             if (!string.IsNullOrEmpty(ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.DrumMidiMapName))
             {
@@ -822,8 +822,14 @@ namespace ChartPlayer
 
                 lastMousePosition = mousePosition;
             }
+            else if (Layout.Current.ActiveUIElement != this)
+            {
+                // A popup is open (the song list, which doesn't pause the song, shows the pointer): it keeps the
+                // pointer, and the idle time starts again when it closes
+                mouseIdleFrames = 0;
+            }
             else
-            {                
+            {
                 if ((songPlayer != null) && (!songPlayer.Paused))
                 {
                     mouseIdleFrames++;
@@ -970,7 +976,7 @@ namespace ChartPlayer
                 songList.SetSongIndex(songIndex);
             }
 
-            ChartPlayerGame.Instance.Scale = settings.UIScale;
+            ChartPlayerGame.Instance.Scale = settings.InterfaceSize;
             Layout.Current.UpdateLayout();
         }
 

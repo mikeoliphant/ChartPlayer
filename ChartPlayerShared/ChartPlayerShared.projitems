@@ -9,10 +9,6 @@
     <Import_RootNamespace>ChartPlayer</Import_RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <MonoGameContentReference Include="$(MSBuildThisFileDirectory)Content\Content.mgcb" />
-    <None Include="$(MSBuildThisFileDirectory)Content\Content.mgcb" />
-  </ItemGroup>
-  <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)ChartPlayerGame.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ChartPlayerPlugin.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Camera3D.cs" />

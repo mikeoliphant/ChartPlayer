@@ -37,7 +37,9 @@ namespace ChartPlayer
         public ESongInstrumentType CurrentInstrument { get; set; } = ESongInstrumentType.LeadGuitar;
         public string SongListSortColumn { get; set; } = null;
         public bool SongListSortReversed { get; set; } = false;
-        public float UIScale { get; set; } = 1.0f;
+        // The layout's scale, one of the sizes its images are made for (Layout.ScaleSteps). Replaces UIScale, a free
+        // scale from before the layout followed the display's scale.
+        public float InterfaceSize { get; set; } = 1.0f;
         public string DrumMidiMapName { get; set; } = null;
     }
 
@@ -99,7 +101,7 @@ namespace ChartPlayer
             });
 
             vStack.Children.Add(CreateTextToggleOption("LeftyMode", newSettings, "Guitar Orientation:", "Left Handed", "Right Handed", highlightOn: false));
-            vStack.Children.Add(CreateFloatOption("UIScale", newSettings, "User Interface Scale", 0.25f, 3.0f, 2));
+            vStack.Children.Add(CreateInterfaceSizeOption(newSettings));
             vStack.Children.Add(CreateTextToggleOption("MutePartStems", newSettings, "Mute current part stems: ", "Yes", "No"));
 
             // Running as an app of its own (not in a DAW): the audio device is ours to choose
@@ -219,6 +221,42 @@ namespace ChartPlayer
                 Layout.Current.ShowPopup(menu, button.ContentBounds.Center);
             };
             hStack.Children.Add(button);
+
+            return hStack;
+        }
+
+        // On top of the display's scale: 100% is the display's size. The sizes from 100% up are the ones the images are
+        // made for (Layout.ScaleSteps); below them, the 100% images are drawn smaller.
+        static readonly float[] InterfaceSizes = { 0.5f, 0.75f, 1, 1.25f, 1.5f, 2 };
+
+        UIElement CreateInterfaceSizeOption(SongPlayerSettings settings)
+        {
+            HorizontalStack hStack = new HorizontalStack()
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                ChildSpacing = 20
+            };
+
+            hStack.Children.Add(new TextBlock("Interface Size:") { VerticalAlignment = EVerticalAlignment.Center });
+
+            hStack.Children.Add(new UIElement { HorizontalAlignment = EHorizontalAlignment.Stretch });
+
+            // As wide as the sliders
+            DropDown<float> sizes = new DropDown<float>()
+            {
+                HorizontalAlignment = EHorizontalAlignment.Left,
+                DesiredWidth = 100
+            };
+
+            sizes.SetItems(InterfaceSizes.Select(size => ((size * 100).ToString("0") + "%", size)));
+            sizes.SelectValue(size => size == settings.InterfaceSize);
+
+            sizes.SelectAction = delegate
+            {
+                settings.InterfaceSize = sizes.Value;
+            };
+
+            hStack.Children.Add(sizes);
 
             return hStack;
         }

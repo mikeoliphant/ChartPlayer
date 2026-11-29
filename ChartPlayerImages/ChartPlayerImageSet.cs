@@ -1,107 +1,78 @@
 ﻿using System.IO;
-using System.Reflection;
+using ImageSheetProcessor;
 
-namespace ChartPlayerImageProcessor
+namespace ChartPlayerImages
 {
-    class ChartPlayerImageProcessor : ImageSheetProcessor.ImageSheetProcessor
+    /// <summary>
+    /// ChartPlayer's images, added to UILayout's and AudioPlugSharpUILayout's (the controls are UILayout's default
+    /// theme). The note highway's PNGs are drawn for density 1 and scaled for the others; its notes, trails and drum
+    /// pieces get a drop shadow.
+    /// </summary>
+    public class ChartPlayerImageSet : ImageSet
     {
-        public void RenderImages(string destPath)
+        public override void AddImages(ImageSetBuilder images)
         {
-            BeginRenderImages(destPath);
-            Render();
+            images.AddFont("LargeFont", "Inter_18pt-Bold.ttf", 32);
 
-            EndRenderImages();
-        }
+            images.AddSvg("Play");
+            images.AddSvg("Pause");
+            images.AddSvg("Rewind");
 
-        public void Render()
-        {
-            BeginSpriteSheetGroup("UISheet");
-
-            string font = Path.Combine(SrcPath, "Inter_18pt-Bold.ttf");
-
-            // The controls (frames, tabs, scroll bars, sliders) and the UI font are UILayout's default theme
-            AddFont("LargeFont", font, 32);
-
-            PushDirectory("UserInterface");
-
-            Add("SingleWhitePixel");
-
-            AddSvg("Play");
-            AddSvg("Pause");
-            AddSvg("Rewind");
-
-            AddSvg("LevelDisplay");
-
-            PopDirectory();
+            images.AddSvg("LevelDisplay");
 
             // Drawn on the 3D note highway
-            PushDirectory("NoteHighway");
+            images.AddPng("VerticalFretLine");
+            images.AddPng("HorizontalFretLine");
 
-            Add("VerticalFretLine");
-            Add("HorizontalFretLine");
+            images.AddPng("ChordOutline");
 
-            Add("ChordOutline");
-
-            Add("FingerOutline");
+            images.AddPng("FingerOutline");
 
             var guitarColors = new string[] { "Red", "Yellow", "Cyan", "Orange", "Green", "Purple" };
 
             foreach (string color in guitarColors)
-                AddWithShadow("Guitar" + color);
+                AddWithShadow(images, "Guitar" + color);
 
-            AddWithShadow("GuitarDetected");
+            AddWithShadow(images, "GuitarDetected");
 
             foreach (string color in guitarColors)
-                AddWithShadow("NoteTrail" + color);
+                AddWithShadow(images, "NoteTrail" + color);
 
-            AddWithShadow("NoteTrailWhite");
-            AddWithShadow("NoteTrailBlack");
+            AddWithShadow(images, "NoteTrailWhite");
+            AddWithShadow(images, "NoteTrailBlack");
 
-            AddWithShadow("NoteHammerOn");
-            AddWithShadow("NotePullOff");
-            AddWithShadow("NoteMute");
-            AddWithShadow("NotePalmMute");
-            AddWithShadow("NoteHarmonic");
-            AddWithShadow("NotePinchHarmonic");
+            AddWithShadow(images, "NoteHammerOn");
+            AddWithShadow(images, "NotePullOff");
+            AddWithShadow(images, "NoteMute");
+            AddWithShadow(images, "NotePalmMute");
+            AddWithShadow(images, "NoteHarmonic");
+            AddWithShadow(images, "NotePinchHarmonic");
 
-            AddWithShadow("DrumRed");
-            AddWithShadow("DrumYellow");
-            AddWithShadow("DrumBlue");
-            AddWithShadow("DrumGreen");
+            AddWithShadow(images, "DrumRed");
+            AddWithShadow(images, "DrumYellow");
+            AddWithShadow(images, "DrumBlue");
+            AddWithShadow(images, "DrumGreen");
 
-            AddWithShadow("DrumRedStick");
+            AddWithShadow(images, "DrumRedStick");
 
-            AddWithShadow("CymbalYellow");
-            AddWithShadow("CymbalYellowFoot");
-            AddWithShadow("CymbalYellowOpen");
+            AddWithShadow(images, "CymbalYellow");
+            AddWithShadow(images, "CymbalYellowFoot");
+            AddWithShadow(images, "CymbalYellowOpen");
 
-            AddWithShadow("CymbalGreen");
+            AddWithShadow(images, "CymbalGreen");
 
-            AddWithShadow("CymbalBlue");
-            AddWithShadow("CymbalBlueBell");
+            AddWithShadow(images, "CymbalBlue");
+            AddWithShadow(images, "CymbalBlueBell");
 
-            AddWithShadow("CymbalChoke");
-
-            PopDirectory();
-
-            EndSpriteSheetGroup();
+            AddWithShadow(images, "CymbalChoke");
         }
-    }
 
-
-    class Program
-    {
-        static void Main(string[] args)
+        static void AddWithShadow(ImageSetBuilder images, string name)
         {
-            var processor = new ChartPlayerImageProcessor();
+            byte[] data = images.ReadSource(name + ".png");
 
-            string path = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "..", "..", "..", "..");
-
-            processor.SrcPath = Path.Combine(path, "SrcTextures");
-            processor.ForceRegen = false;
-
-            processor.RenderImages(Path.Combine(path, "ChartPlayerShared", "Content", "Textures"));
+            images.AddGenerated(name, density =>
+                ImageRendering.WithShadow(ImageRendering.Scale(new ProcImage(new MemoryStream(data)), density)));
         }
-
     }
 }

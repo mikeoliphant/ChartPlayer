@@ -59,15 +59,6 @@ git clone --recurse-submodules https://github.com/mikeoliphant/ChartPlayer
 
 Building should be straightforward using Visual Studio.
 
-**NOTE:** The image sheets aren't in the repository. Before the first build, render them:
-
-```bash
-dotnet run --project Dependencies/AudioPlugSharp/Dependencies/UILayout/DefaultTexturesProcessor
-dotnet run --project Dependencies/AudioPlugSharp/AudioPlugSharpImageProcessor
-dotnet run --project ChartPlayerImageProcessor
-```
-
-Run **ChartPlayerImageProcessor** again after changing anything in SrcTextures.
 
 The plugin's CLAP and VST3 bundles need AudioPlugSharp's native adapters, built with CMake:
 

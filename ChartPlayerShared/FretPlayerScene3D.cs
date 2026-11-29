@@ -925,8 +925,8 @@ namespace ChartPlayer
 
             UIImage image = Layout.Current.GetImage("HorizontalFretLine");
 
-            float minZ = time + ((float)image.Height * imageScale);
-            float maxZ = time - ((float)image.Height * imageScale);
+            float minZ = time + (image.LogicalHeight * imageScale);
+            float maxZ = time - (image.LogicalHeight * imageScale);
 
             DrawQuad(image, new Vector3(startFret, heightOffset, minZ), color, new Vector3(startFret, heightOffset, maxZ), color, new Vector3(endFret, heightOffset, maxZ), color, new Vector3(endFret, heightOffset, minZ), color);
         }
@@ -938,8 +938,8 @@ namespace ChartPlayer
 
             UIImage image = Layout.Current.GetImage("VerticalFretLine");
 
-            float minX = (float)fretCenter - ((float)image.Width * imageScale);
-            float maxX = (float)fretCenter + ((float)image.Width * imageScale);
+            float minX = (float)fretCenter - (image.LogicalWidth * imageScale);
+            float maxX = (float)fretCenter + (image.LogicalWidth * imageScale);
 
             DrawQuad(image, new Vector3(minX, startHeight, time), color, new Vector3(minX, endEndHeight, time), color, new Vector3(maxX, endEndHeight, time), color, new Vector3(maxX, startHeight, time), color);
         }
@@ -954,8 +954,8 @@ namespace ChartPlayer
 
             float imageScale = 0.03f;
 
-            float minX = (float)fretCenter - ((float)image.Width * imageScale);
-            float maxX = (float)fretCenter + ((float)image.Width * imageScale);
+            float minX = (float)fretCenter - (image.LogicalWidth * imageScale);
+            float maxX = (float)fretCenter + (image.LogicalWidth * imageScale);
 
             DrawQuad(image, new Vector3(minX, height, startTime), color, new Vector3(minX, height, endTime), color, new Vector3(maxX, height, endTime), color, new Vector3(maxX, height, startTime), color);
         }
@@ -966,8 +966,8 @@ namespace ChartPlayer
             endFret = GetFretPosition(endFret);
             time *= -timeScale;
 
-            float minY = heightOffset - ((float)image.Height * imageScale);
-            float maxY = heightOffset + ((float)image.Height * imageScale);
+            float minY = heightOffset - (image.LogicalHeight * imageScale);
+            float maxY = heightOffset + (image.LogicalHeight * imageScale);
 
             DrawQuad(image, new Vector3(startFret, minY, time), color, new Vector3(startFret, maxY, time), color, new Vector3(endFret, maxY, time), color, new Vector3(endFret, minY, time), color);
         }
@@ -977,11 +977,11 @@ namespace ChartPlayer
             fretCenter = GetFretPosition(fretCenter);
             timeCenter *= -timeScale;
 
-            float minX = fretCenter - ((float)image.Width * imageScale);
-            float maxX = fretCenter + ((float)image.Width * imageScale);
+            float minX = fretCenter - (image.LogicalWidth * imageScale);
+            float maxX = fretCenter + (image.LogicalWidth * imageScale);
 
-            float minY = heightOffset - ((float)image.Height * imageScale);
-            float maxY = heightOffset + ((float)image.Height * imageScale);
+            float minY = heightOffset - (image.LogicalHeight * imageScale);
+            float maxY = heightOffset + (image.LogicalHeight * imageScale);
 
             DrawQuad(image, new Vector3(minX, minY, timeCenter), color, new Vector3(minX, maxY, timeCenter), color, new Vector3(maxX, maxY, timeCenter), color, new Vector3(maxX, minY, timeCenter), color);
         }
@@ -1010,8 +1010,8 @@ namespace ChartPlayer
             startTime *= -timeScale;
             endTime *= -timeScale;
 
-            float minX = fretCenter - ((float)image.Width * imageScale);
-            float maxX = fretCenter + ((float)image.Width * imageScale);
+            float minX = fretCenter - (image.LogicalWidth * imageScale);
+            float maxX = fretCenter + (image.LogicalWidth * imageScale);
 
             DrawQuad(image, new Vector3(minX, heightOffset, startTime), color, new Vector3(minX, heightOffset, endTime), color, new Vector3(maxX, heightOffset, endTime), color, new Vector3(maxX, heightOffset, startTime), color);
         }
@@ -1035,8 +1035,8 @@ namespace ChartPlayer
 
             float imageScale = .03f;
 
-            DrawQuad(image, new Vector3(startFret - ((float)image.Width * imageScale), heightOffset, startTime), color, new Vector3(endFret - ((float)image.Width * imageScale), heightOffset, endTime), color,
-                new Vector3(endFret + ((float)image.Width * imageScale), heightOffset, endTime), color, new Vector3(startFret + ((float)image.Width * imageScale), heightOffset, startTime), color);
+            DrawQuad(image, new Vector3(startFret - (image.LogicalWidth * imageScale), heightOffset, startTime), color, new Vector3(endFret - (image.LogicalWidth * imageScale), heightOffset, endTime), color,
+                new Vector3(endFret + (image.LogicalWidth * imageScale), heightOffset, endTime), color, new Vector3(startFret + (image.LogicalWidth * imageScale), heightOffset, startTime), color);
         }
 
         void DrawImageTrail(UIImage image, UIColor color, float imageScale, params Vector3[] trailPoints)
@@ -1047,10 +1047,10 @@ namespace ChartPlayer
             {
                 if (lastPoint.HasValue)
                 {
-                    DrawQuad(image, new Vector3(GetFretPosition(lastPoint.Value.X) - ((float)image.Width * imageScale), lastPoint.Value.Y, lastPoint.Value.Z * -timeScale), color,
-                        new Vector3(GetFretPosition(point.X) - ((float)image.Width * imageScale), point.Y, point.Z * -timeScale), color,
-                        new Vector3(GetFretPosition(point.X) + ((float)image.Width * imageScale), point.Y, point.Z * -timeScale), color,
-                        new Vector3(GetFretPosition(lastPoint.Value.X) + ((float)image.Width * imageScale), lastPoint.Value.Y, lastPoint.Value.Z * -timeScale), color);
+                    DrawQuad(image, new Vector3(GetFretPosition(lastPoint.Value.X) - (image.LogicalWidth * imageScale), lastPoint.Value.Y, lastPoint.Value.Z * -timeScale), color,
+                        new Vector3(GetFretPosition(point.X) - (image.LogicalWidth * imageScale), point.Y, point.Z * -timeScale), color,
+                        new Vector3(GetFretPosition(point.X) + (image.LogicalWidth * imageScale), point.Y, point.Z * -timeScale), color,
+                        new Vector3(GetFretPosition(lastPoint.Value.X) + (image.LogicalWidth * imageScale), lastPoint.Value.Y, lastPoint.Value.Z * -timeScale), color);
                 }
 
                 lastPoint = point;
@@ -1063,8 +1063,8 @@ namespace ChartPlayer
 
             fretCenter = GetFretPosition(fretCenter);
 
-            float minX = fretCenter - ((float)image.Width * imageScale);
-            float maxX = fretCenter + ((float)image.Width * imageScale);
+            float minX = fretCenter - (image.LogicalWidth * imageScale);
+            float maxX = fretCenter + (image.LogicalWidth * imageScale);
 
             float lastTime = startTime;
             float lastHeight = heightOffset;
@@ -1163,8 +1163,8 @@ namespace ChartPlayer
 
             float imageScale = .03f;
 
-            float minX = fretCenter - ((float)image.Width * imageScale);
-            float maxX = fretCenter + ((float)image.Width * imageScale);
+            float minX = fretCenter - (image.LogicalWidth * imageScale);
+            float maxX = fretCenter + (image.LogicalWidth * imageScale);
 
             float lastTime = startTime;
             float lastHeight = heightOffset;

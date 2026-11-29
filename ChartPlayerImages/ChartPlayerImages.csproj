@@ -1,16 +1,22 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
-  </PropertyGroup>
+	<!--
+		ChartPlayer's image DLL: its images and font, from SrcTextures (ChartPlayerImageSet). The plugin's build renders
+		it into its sheets (ImageSetProject); nothing references it at run time.
+	-->
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+	</PropertyGroup>
 
-  <ItemGroup>
-    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
-  </ItemGroup>
+	<ItemGroup>
+		<EmbeddedResource Include="SrcTextures\Inter_18pt-Bold.ttf;SrcTextures\UserInterface\*.svg;SrcTextures\NoteHighway\*.png"
+			LogicalName="%(Filename)%(Extension)" />
+	</ItemGroup>
 
-  <ItemGroup>
-    <ProjectReference Include="..\Dependencies\AudioPlugSharp\Dependencies\UILayout\ImageSheetProcessor\ImageSheetProcessor.csproj" />
-  </ItemGroup>
+	<!-- The processor loads this DLL with its own copy of the ImageSet types -->
+	<ItemGroup>
+		<ProjectReference Include="..\Dependencies\AudioPlugSharp\Dependencies\UILayout\UILayout.ImageSheetProcessor\UILayout.ImageSheetProcessor.csproj"
+			Private="false" />
+	</ItemGroup>
 
 </Project>

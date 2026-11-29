@@ -87,13 +87,6 @@ jobs:
         echo "Version $version"
         echo "VERSION=$version" >> "$GITHUB_ENV"
 
-    - name: Image sheets
-      # The sheets aren't tracked: UILayout's defaults, AudioPlugSharpUILayout's textures and ChartPlayer's own
-      run: |
-        dotnet run --project Dependencies/AudioPlugSharp/Dependencies/UILayout/DefaultTexturesProcessor -c Release
-        dotnet run --project Dependencies/AudioPlugSharp/AudioPlugSharpImageProcessor -c Release
-        dotnet run --project ChartPlayerImageProcessor -c Release
-
     - name: Adapters
       # AudioPlugSharp's CLAP and VST3 adapters for this platform, staged in the bridge's bin/native/<rid>, where the
       # plugin's build takes them from

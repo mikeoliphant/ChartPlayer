@@ -21,6 +21,9 @@ namespace ChartPlayer
         public ChartPlayerGame()
         {
             Instance = this;
+
+            // The combined sheets (UILayout's, AudioPlugSharpUILayout's and ChartPlayer's images), built into the plugin
+            ImageAssembly = typeof(ChartPlayerGame).Assembly;
         }
 
         public override void SetHost(MonoGameHost host)
@@ -31,13 +34,6 @@ namespace ChartPlayer
             base.SetHost(host);
 
             Host.InactiveSleepTime = TimeSpan.Zero;
-
-            var loader = new MonoGameContentLoader(Host.Content);
-
-            LoadImageManifest(loader, "ImageManifest.xml");
-
-            // On ChartPlayer's sheet, so plain rectangles batch with its other images
-            GraphicsContext.SingleWhitePixelImage = GetImage("SingleWhitePixel");
 
             // The controls' look is UILayout's default theme; the help text's blank lines are half height
             Theme.Font.SpriteFont.EmptyLinePercent = 0.5f;

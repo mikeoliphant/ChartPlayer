@@ -347,8 +347,8 @@ namespace ChartPlayer
 
             float imageScale = 0.03f;
 
-            float minX = (float)keyCenter - ((float)image.Width * imageScale);
-            float maxX = (float)keyCenter + ((float)image.Width * imageScale);
+            float minX = (float)keyCenter - (image.LogicalWidth * imageScale);
+            float maxX = (float)keyCenter + (image.LogicalWidth * imageScale);
 
             DrawQuad(image, new Vector3(minX, height, startTime), color, new Vector3(minX, height, endTime), color, new Vector3(maxX, height, endTime), color, new Vector3(maxX, height, startTime), color);
         }
@@ -361,8 +361,8 @@ namespace ChartPlayer
 
             UIImage image = Layout.Current.GetImage("HorizontalFretLine");
 
-            float minZ = time + ((float)image.Height * imageScale);
-            float maxZ = time - ((float)image.Height * imageScale);
+            float minZ = time + (image.LogicalHeight * imageScale);
+            float maxZ = time - (image.LogicalHeight * imageScale);
 
             DrawQuad(image, new Vector3(startLane, heightOffset, minZ), color, new Vector3(startLane, heightOffset, maxZ), color, new Vector3(endLane, heightOffset, maxZ), color, new Vector3(endLane, heightOffset, minZ), color);
         }
@@ -372,11 +372,11 @@ namespace ChartPlayer
             laneCenter = GetLanePosition(laneCenter);
             timeCenter *= -timeScale;
 
-            float minX = laneCenter - ((float)image.Width * imageScale);
-            float maxX = laneCenter + ((float)image.Width * imageScale);
+            float minX = laneCenter - (image.LogicalWidth * imageScale);
+            float maxX = laneCenter + (image.LogicalWidth * imageScale);
 
-            float minY = heightOffset - ((float)image.Height * imageScale);
-            float maxY = heightOffset + ((float)image.Height * imageScale);
+            float minY = heightOffset - (image.LogicalHeight * imageScale);
+            float maxY = heightOffset + (image.LogicalHeight * imageScale);
 
             DrawQuad(image, new Vector3(minX, minY, timeCenter), color, new Vector3(minX, maxY, timeCenter), color, new Vector3(maxX, maxY, timeCenter), color, new Vector3(maxX, minY, timeCenter), color);
         }
@@ -387,8 +387,8 @@ namespace ChartPlayer
             endLane = GetLanePosition(endLane);
             time *= -timeScale;
 
-            float minY = heightOffset - ((float)image.Height * imageScale);
-            float maxY = heightOffset + ((float)image.Height * imageScale);
+            float minY = heightOffset - (image.LogicalHeight * imageScale);
+            float maxY = heightOffset + (image.LogicalHeight * imageScale);
 
             DrawQuad(image, new Vector3(startLane, minY, time), color, new Vector3(startLane, maxY, time), color, new Vector3(endLane, maxY, time), color, new Vector3(endLane, minY, time), color);
         }
@@ -400,11 +400,11 @@ namespace ChartPlayer
             
             Vector3 center = new Vector3(laneCenter, heightOffset, timeCenter);
 
-            float minX = -((float)image.Width * imageScale);
-            float maxX = ((float)image.Width * imageScale);
+            float minX = -(image.LogicalWidth * imageScale);
+            float maxX = (image.LogicalWidth * imageScale);
 
-            float minY = -((float)image.Height * imageScale);
-            float maxY = ((float)image.Height * imageScale);
+            float minY = -(image.LogicalHeight * imageScale);
+            float maxY = (image.LogicalHeight * imageScale);
 
             DrawQuad(image, center + (Camera.Right * minX) + (Camera.Up * minY), color, center + (Camera.Right * minX) + (Camera.Up * maxY), color, center + (Camera.Right * maxX) + (Camera.Up * maxY), color,
                 center + (Camera.Right * maxX) + (Camera.Up * minY), color);
@@ -416,11 +416,11 @@ namespace ChartPlayer
             laneCenter = GetLanePosition(laneCenter);
             timeOffset *= -timeScale;
 
-            float minX = laneCenter - ((float)image.Width * imageScale);
-            float maxX = laneCenter + ((float)image.Width * imageScale);
+            float minX = laneCenter - (image.LogicalWidth * imageScale);
+            float maxX = laneCenter + (image.LogicalWidth * imageScale);
 
-            float minZ = timeOffset - ((float)image.Height * imageScale);
-            float maxZ = timeOffset + ((float)image.Height * imageScale);
+            float minZ = timeOffset - (image.LogicalHeight * imageScale);
+            float maxZ = timeOffset + (image.LogicalHeight * imageScale);
 
             DrawQuad(image, new Vector3(minX, heightOffset, minZ), color, new Vector3(minX, heightOffset, maxZ), color, new Vector3(maxX, heightOffset, maxZ), color, new Vector3(maxX, heightOffset, minZ), color);
         }
