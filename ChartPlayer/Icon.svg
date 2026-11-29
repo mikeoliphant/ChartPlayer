@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="256" height="256" viewBox="0 0 256 256">
+  <!-- ChartPlayer's icon: two beamed eighth notes, the left one higher (the bottom-left corner stays clear for the
+       Windows shortcut arrow). Black with a soft gray outline, so it shows on dark taskbars too. Rendered into Icon.ico
+       (a 256 PNG for Windows, a 128 bitmap for X11); the renderer widens the outline's stroke to 26 below 256. -->
+  <defs>
+    <!-- The outline's outer edge fades out -->
+    <filter id="soft" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+
+    <g id="notes">
+      <!-- Note heads, tilted as engraved -->
+      <ellipse cx="78" cy="148" rx="37" ry="26" transform="rotate(-24 78 148)"/>
+      <ellipse cx="180" cy="200" rx="37" ry="26" transform="rotate(-24 180 200)"/>
+
+      <!-- Stems, from the heads' right sides up to the beam -->
+      <rect x="99" y="44" width="14" height="100"/>
+      <rect x="201" y="96" width="14" height="100"/>
+
+      <!-- The beam, parallel to the line through the heads -->
+      <polygon points="99,26 215,85 215,119 99,60"/>
+    </g>
+  </defs>
+
+  <!-- The outline: a wide gray stroke, blurred, half of it covered by the notes -->
+  <use xlink:href="#notes" fill="#b4b4b4" stroke="#b4b4b4" stroke-width="18" stroke-linejoin="round" filter="url(#soft)"/>
+  <use xlink:href="#notes" fill="#000000"/>
+</svg>
