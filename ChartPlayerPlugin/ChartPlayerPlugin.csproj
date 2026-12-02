@@ -44,7 +44,9 @@
 
 	<!-- ChartPlayer's own images, in code: the note highway's need drop shadows -->
 	<ItemGroup>
-		<ImageSetProject Include="..\ChartPlayerImages\ChartPlayerImages.csproj" />
+		<!-- A project reference, as NuGet needs to see it to restore it (ImageSetProject is only seen once the package is) -->
+		<ProjectReference Include="..\ChartPlayerImages\ChartPlayerImages.csproj" ReferenceOutputAssembly="false" Private="false"
+			OutputItemType="ImageSetAssembly" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
 	</ItemGroup>
 
 	<Import Project="..\ChartPlayerShared\ChartPlayerShared.projitems" Label="Shared" />
