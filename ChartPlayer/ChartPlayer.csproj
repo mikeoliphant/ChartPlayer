@@ -13,13 +13,13 @@
 		<NoWarn>$(NoWarn);NU1605</NoWarn>
 	</PropertyGroup>
 	<ItemGroup>
-		<ProjectReference Include="..\Dependencies\AudioPlugSharp\AudioPlugSharpStandalone\AudioPlugSharpStandalone.csproj" />
+		<!-- Its package also brings AppPublish.targets: a publish puts only the executable in the publish folder,
+		     everything else in lib -->
+		<PackageReference Include="AudioPlugSharpStandalone" Version="$(AudioPlugSharpVersion)" />
 		<ProjectReference Include="..\ChartPlayerPlugin\ChartPlayerPlugin.csproj" />
 	</ItemGroup>
 	<ItemGroup>
 		<!-- Direct, so it wins over MonoGame's 0.10.4 (the plugin's own pin doesn't carry over to a referencing project) -->
 		<PackageReference Include="NVorbis" Version="0.9.1" />
 	</ItemGroup>
-	<!-- A publish puts only the executable in the publish folder, everything else in lib -->
-	<Import Project="..\Dependencies\AudioPlugSharp\AudioPlugSharpStandalone\build\AppPublish.targets" />
 </Project>

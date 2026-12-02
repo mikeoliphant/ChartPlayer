@@ -1,0 +1,13 @@
+<Project>
+
+	<!--
+		The AudioPlugSharp and UILayout packages ChartPlayer builds with (AudioPlugSharpBridge, AudioPlugSharpUILayout,
+		AudioPlugSharpStandalone; UILayout.ImageSheetProcessor), in one place. UILayoutVersion matches the one
+		AudioPlugSharpUILayout depends on.
+	-->
+	<PropertyGroup>
+		<AudioPlugSharpVersion>0.8.0-preview.2</AudioPlugSharpVersion>
+		<UILayoutVersion>0.1.0-preview.3</UILayoutVersion>
+	</PropertyGroup>
+
+</Project>

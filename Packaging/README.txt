@@ -6,6 +6,9 @@ Source code and license information can be found here:
 
 https://github.com/mikeoliphant/ChartPlayer
 
+ChartPlayer is licensed under the GPLv3 (LICENSE). The licenses folder has the licenses of the other software in this
+package.
+
 This package has ChartPlayer as an application and as a plugin for DAWs (Digital Audio Workstations):
 
 - ChartPlayer: the application. Run ChartPlayer (ChartPlayer.exe on Windows) in that folder. On Linux, you may have

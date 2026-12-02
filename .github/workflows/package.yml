@@ -1,13 +1,15 @@
 # Builds ChartPlayer's packages on each platform, called by the Build and Release workflows: the application and the
-# plugin (CLAP and VST3), as a zip on Windows and a tarball on Linux, and a Windows installer. Each platform is built on its own runner: the
-# plugin's adapters are native code (AudioPlugSharp's, built here with CMake), and the standalone host's framework
-# references depend on the build machine's OS.
+# plugin (CLAP and VST3), as a zip on Windows and a tarball on Linux, and a Windows installer. Each platform is built on
+# its own runner: the plugin's bundles take the build machine's adapters (from the AudioPlugSharpBridge package), and
+# the standalone host's framework references depend on the build machine's OS.
 #
 # A package holds:
 #   ChartPlayer/                  the application: the executable, everything else in lib/ (AppPublish.targets)
 #   clap/ChartPlayerPlugin/       the CLAP plugin
 #   vst3/ChartPlayerPlugin.vst3/  the VST3 plugin
 #   README.txt
+#   LICENSE                       ChartPlayer's license (GPLv3)
+#   licenses/                     the licenses and notices of everything in the package, a folder per component
 #
 # The artifacts are package-<rid>: ChartPlayer-<version>-win-x64.zip and ChartPlayer-<version>-setup.exe on Windows,
 # ChartPlayer-<version>-linux-x64.tar.gz on Linux.
@@ -38,7 +40,7 @@ jobs:
         include:
           - rid: win-x64
             os: windows-latest
-          # Ubuntu 22.04: the application and the adapters then need glibc 2.35 or newer
+          # Ubuntu 22.04: the application then needs glibc 2.35 or newer (as AudioPlugSharp's adapters do)
           - rid: linux-x64
             os: ubuntu-22.04
     runs-on: ${{ matrix.os }}
@@ -48,7 +50,6 @@ jobs:
         shell: bash
     env:
       RID: ${{ matrix.rid }}
-      BRIDGE: Dependencies/AudioPlugSharp/AudioPlugSharpBridge
 
     steps:
     - name: Checkout
@@ -64,10 +65,10 @@ jobs:
 
     - name: Linux packages
       if: runner.os == 'Linux'
-      # X11 for the adapters, FreeType for the image processors' fonts
+      # FreeType for the image processor's fonts
       run: |
         sudo apt-get update
-        sudo apt-get install -y libx11-dev libfreetype6
+        sudo apt-get install -y libfreetype6
 
     - name: Install Inno Setup
       if: runner.os == 'Windows'
@@ -86,13 +87,6 @@ jobs:
 
         echo "Version $version"
         echo "VERSION=$version" >> "$GITHUB_ENV"
-
-    - name: Adapters
-      # AudioPlugSharp's CLAP and VST3 adapters for this platform, staged in the bridge's bin/native/<rid>, where the
-      # plugin's build takes them from
-      run: |
-        cmake -S $BRIDGE/Native -B $BRIDGE/bin/native-build -DCMAKE_BUILD_TYPE=Release
-        cmake --build $BRIDGE/bin/native-build --config Release --target stage_adapters --parallel
 
     - name: Plugin
       run: dotnet build ChartPlayerPlugin/ChartPlayerPlugin.csproj -c Release -p:Version="$VERSION" -p:ContinuousIntegrationBuild=true
@@ -119,7 +113,36 @@ jobs:
 
         cp Packaging/README.txt stage/
 
-    # A zip on Windows; a tarball on Linux, which keeps the executable's permissions (set here, to be sure)
+    # The licenses: ChartPlayer's and its third-party notices, those of the NuGet packages with their own (a new one is
+    # added here) and the .NET runtime's (the application is self-contained)
+    - name: Licenses
+      run: |
+        mkdir -p stage/licenses/ChartPlayer
+        cp LICENSE stage/
+        cp THIRD-PARTY-NOTICES.txt stage/licenses/ChartPlayer/
+
+        # A NuGet package's notices, from its root in the NuGet cache (the version the build restored)
+        package_notices() {
+          local dir
+          dir=$(ls -d ~/.nuget/packages/$1/*/ | sort -V | tail -1)
+          mkdir -p stage/licenses/$2
+          for file in "${@:3}"; do cp "$dir$file" stage/licenses/$2/; done
+        }
+
+        package_notices audioplugsharp AudioPlugSharp LICENSE THIRD-PARTY-NOTICES.txt
+        package_notices uilayout.monogame UILayout LICENSE THIRD-PARTY-NOTICES.txt
+        package_notices audioiosharp AudioIOSharp LICENSE THIRD-PARTY-NOTICES.txt
+        package_notices jacksharpcore JackSharpCore LICENSE
+
+        # The runtime pack the publish used: .NET 10's newest
+        runtime=$(ls -d ~/.nuget/packages/microsoft.netcore.app.runtime.$RID/10.*/ | sort -V | tail -1)
+        mkdir -p stage/licenses/.NET
+        cp "$runtime"LICENSE.TXT "$runtime"THIRD-PARTY-NOTICES.TXT stage/licenses/.NET/
+
+        ls stage/licenses
+
+    # A zip on Windows; a tarball on Linux, which keeps the executable's permissions (set here, to be sure), in a
+    # folder named as the tarball
     - name: Archive
       working-directory: stage
       run: |
@@ -130,7 +153,7 @@ jobs:
         else
           chmod +x ChartPlayer/ChartPlayer
 
-          tar -czf "../packages/ChartPlayer-$VERSION-$RID.tar.gz" --owner=0 --group=0 *
+          tar -czf "../packages/ChartPlayer-$VERSION-$RID.tar.gz" --owner=0 --group=0 --transform "s,^,ChartPlayer-$VERSION-$RID/," *
         fi
 
     - name: Installer
@@ -141,7 +164,7 @@ jobs:
         if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
 
     - name: Upload
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: package-${{ matrix.rid }}
         path: packages/

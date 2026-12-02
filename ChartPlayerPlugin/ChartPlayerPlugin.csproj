@@ -1,10 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 	<!--
 	  The ChartPlayer plugin. Each build makes the DAW bundles in the output folder, clap/ChartPlayerPlugin and
-	  vst3/ChartPlayerPlugin.vst3, once AudioPlugSharp's native adapters have been built (CMake, as the workflows do);
-	  without them it builds the plugin and warns.
+	  vst3/ChartPlayerPlugin.vst3 (the AudioPlugSharpBridge package).
 	-->
-	<Import Project="..\Dependencies\AudioPlugSharp\AudioPlugSharpBridge\build\InRepo.props" />
 
 	<PropertyGroup>
 		<TargetFramework>net10.0</TargetFramework>
@@ -24,11 +22,13 @@
 		<PackageReference Include="RubberBandSharp" Version="0.0.6" />
 	</ItemGroup>
 	<ItemGroup>
-		<!-- AudioPlugSharp and its UILayout editor glue. The adapter's bridge provides the one shared AudioPlugSharp.dll at
-		     run time. -->
-		<ProjectReference Include="..\Dependencies\AudioPlugSharp\AudioPlugSharpUILayout\AudioPlugSharpUILayout.csproj" />
-		<ProjectReference Include="..\Dependencies\AudioPlugSharp\AudioPlugSharp\AudioPlugSharp.csproj" />
-		<ProjectReference Include="..\Dependencies\AudioPlugSharp\Dependencies\UILayout\UILayout.MonoGame\UILayout.MonoGame.csproj" />
+		<!-- AudioPlugSharp (through the bridge, which makes the DAW bundles and provides the one shared AudioPlugSharp.dll
+		     at run time) and its UILayout editor glue, which brings UILayout.MonoGame -->
+		<PackageReference Include="AudioPlugSharpBridge" Version="$(AudioPlugSharpVersion)" />
+		<PackageReference Include="AudioPlugSharpUILayout" Version="$(AudioPlugSharpVersion)" />
+		<PackageReference Include="UILayout.ImageSheetProcessor" Version="$(UILayoutVersion)" PrivateAssets="all" />
+	</ItemGroup>
+	<ItemGroup>
 		<ProjectReference Include="..\Dependencies\PitchDetect\PitchDetect\PitchDetect.csproj" />
 	</ItemGroup>
 
@@ -47,9 +47,6 @@
 		<ImageSetProject Include="..\ChartPlayerImages\ChartPlayerImages.csproj" />
 	</ItemGroup>
 
-	<Import Project="..\Dependencies\AudioPlugSharp\Dependencies\UILayout\UILayout.ImageSheetProcessor\ImageSheets.targets" />
-
 	<Import Project="..\ChartPlayerShared\ChartPlayerShared.projitems" Label="Shared" />
 	<Import Project="..\Dependencies\OpenSongChart\SongFormat\SongFormat.projitems" Label="Shared" />
-	<Import Project="..\Dependencies\AudioPlugSharp\AudioPlugSharpBridge\build\InRepo.targets" />
 </Project>

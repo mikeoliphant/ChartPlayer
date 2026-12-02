@@ -57,15 +57,6 @@ Make sure you clone this github repo recursively:
 git clone --recurse-submodules https://github.com/mikeoliphant/ChartPlayer
 ```
 
-Building should be straightforward using Visual Studio.
+Building should be straightforward using Visual Studio, or `dotnet build ChartPlayer.sln`. AudioPlugSharp and UILayout come from NuGet.
 
-
-The plugin's CLAP and VST3 bundles need AudioPlugSharp's native adapters, built with CMake:
-
-```bash
-cd Dependencies/AudioPlugSharp/AudioPlugSharpBridge
-cmake -S Native -B bin/native-build -DCMAKE_BUILD_TYPE=Release
-cmake --build bin/native-build --config Release --target stage_adapters
-```
-
-After that, each build of ChartPlayerPlugin puts the bundles in its output folder, in **clap** and **vst3**.
+Each build of ChartPlayerPlugin puts the plugin's CLAP and VST3 bundles in its output folder, in **clap** and **vst3**.

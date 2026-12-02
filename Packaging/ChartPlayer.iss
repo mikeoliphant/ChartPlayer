@@ -1,6 +1,7 @@
 ; ChartPlayer's Windows installer (Inno Setup 6), built by the Package workflow, which passes:
 ;   AppVersion  the version (ChartPlayerPlugin.csproj's)
-;   SourceDir   the assembled folder: the application in ChartPlayer\, the plugin's bundles in clap\ and vst3\
+;   SourceDir   the assembled folder: the application in ChartPlayer\, the plugin's bundles in clap\ and vst3\, LICENSE
+;               and licenses\
 ;   OutputDir   where the installer goes
 
 #ifndef AppVersion
@@ -37,6 +38,8 @@ Name: "plugins"; Description: "The ChartPlayer plugin for DAWs (CLAP and VST3; n
 
 [Files]
 Source: "{#SourceDir}\ChartPlayer\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; The plugin goes where DAWs look for it: Common Files\CLAP and Common Files\VST3, in Program Files for everyone, or
 ; in %LOCALAPPDATA%\Programs\Common for the current user ({autocf64} is whichever the installation is).
 Source: "{#SourceDir}\clap\*"; DestDir: "{autocf64}\CLAP"; Flags: ignoreversion recursesubdirs createallsubdirs; Tasks: plugins

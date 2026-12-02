@@ -13,27 +13,9 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PitchDetect", "Dependencies
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ChartPlayerImages", "ChartPlayerImages\ChartPlayerImages.csproj", "{2F58F5FB-518F-51D1-F119-20F89CF0EA27}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UILayout.ImageSheetProcessor", "Dependencies\AudioPlugSharp\Dependencies\UILayout\UILayout.ImageSheetProcessor\UILayout.ImageSheetProcessor.csproj", "{52730E23-242A-9661-50AE-36F963D3B553}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AudioPlugSharpUILayout", "Dependencies\AudioPlugSharp\AudioPlugSharpUILayout\AudioPlugSharpUILayout.csproj", "{2D7D0E51-135C-2CE6-131D-91901EAE5077}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UILayout.MonoGame", "Dependencies\AudioPlugSharp\Dependencies\UILayout\UILayout.MonoGame\UILayout.MonoGame.csproj", "{D3CAA24E-051E-5528-1E0B-3FC648974911}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AudioPlugSharp", "Dependencies\AudioPlugSharp\AudioPlugSharp\AudioPlugSharp.csproj", "{F5C441DF-6E0F-E320-321C-8CB5DBE78207}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ChartPlayer", "ChartPlayer\ChartPlayer.csproj", "{80208698-89E4-44D5-A0F0-308F8665B7E6}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Dependencies", "Dependencies", "{609F40C5-C560-40E6-76C7-691311A42DF0}"
-EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "AudioPlugSharp", "AudioPlugSharp", "{7BA12A29-ED85-E63D-CA91-13C358FC7980}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AudioPlugSharpStandalone", "Dependencies\AudioPlugSharp\AudioPlugSharpStandalone\AudioPlugSharpStandalone.csproj", "{8CC657D6-4051-4B84-9CE3-583BE8293956}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UILayout.Windowing", "Dependencies\AudioPlugSharp\Dependencies\UILayout\UILayout.Windowing\UILayout.Windowing.csproj", "{DB991CF3-4D4C-41FF-A13C-302730BBA101}"
-EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Dependencies", "Dependencies", "{121F60C1-973F-1D96-1656-D2C31FCF054E}"
-EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "UILayout", "UILayout", "{BC596A2F-68F5-D70E-F009-89031174F6D9}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -102,78 +84,6 @@ Global
 		{2F58F5FB-518F-51D1-F119-20F89CF0EA27}.Release|x64.Build.0 = Release|Any CPU
 		{2F58F5FB-518F-51D1-F119-20F89CF0EA27}.Release|x86.ActiveCfg = Release|Any CPU
 		{2F58F5FB-518F-51D1-F119-20F89CF0EA27}.Release|x86.Build.0 = Release|Any CPU
-		{52730E23-242A-9661-50AE-36F963D3B553}.Debug Build CLI|Any CPU.ActiveCfg = Debug|Any CPU
-		{52730E23-242A-9661-50AE-36F963D3B553}.Debug Build CLI|Any CPU.Build.0 = Debug|Any CPU
-		{52730E23-242A-9661-50AE-36F963D3B553}.Debug Build CLI|x64.ActiveCfg = Debug|Any CPU
-		{52730E23-242A-9661-50AE-36F963D3B553}.Debug Build CLI|x64.Build.0 = Debug|Any CPU
-		{52730E23-242A-9661-50AE-36F963D3B553}.Debug Build CLI|x86.ActiveCfg = Debug|Any CPU
-		{52730E23-242A-9661-50AE-36F963D3B553}.Debug Build CLI|x86.Build.0 = Debug|Any CPU
-		{52730E23-242A-9661-50AE-36F963D3B553}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{52730E23-242A-9661-50AE-36F963D3B553}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{52730E23-242A-9661-50AE-36F963D3B553}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{52730E23-242A-9661-50AE-36F963D3B553}.Debug|x64.Build.0 = Debug|Any CPU
-		{52730E23-242A-9661-50AE-36F963D3B553}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{52730E23-242A-9661-50AE-36F963D3B553}.Debug|x86.Build.0 = Debug|Any CPU
-		{52730E23-242A-9661-50AE-36F963D3B553}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{52730E23-242A-9661-50AE-36F963D3B553}.Release|Any CPU.Build.0 = Release|Any CPU
-		{52730E23-242A-9661-50AE-36F963D3B553}.Release|x64.ActiveCfg = Release|Any CPU
-		{52730E23-242A-9661-50AE-36F963D3B553}.Release|x64.Build.0 = Release|Any CPU
-		{52730E23-242A-9661-50AE-36F963D3B553}.Release|x86.ActiveCfg = Release|Any CPU
-		{52730E23-242A-9661-50AE-36F963D3B553}.Release|x86.Build.0 = Release|Any CPU
-		{2D7D0E51-135C-2CE6-131D-91901EAE5077}.Debug Build CLI|Any CPU.ActiveCfg = Debug|Any CPU
-		{2D7D0E51-135C-2CE6-131D-91901EAE5077}.Debug Build CLI|Any CPU.Build.0 = Debug|Any CPU
-		{2D7D0E51-135C-2CE6-131D-91901EAE5077}.Debug Build CLI|x64.ActiveCfg = Debug|Any CPU
-		{2D7D0E51-135C-2CE6-131D-91901EAE5077}.Debug Build CLI|x64.Build.0 = Debug|Any CPU
-		{2D7D0E51-135C-2CE6-131D-91901EAE5077}.Debug Build CLI|x86.ActiveCfg = Debug|Any CPU
-		{2D7D0E51-135C-2CE6-131D-91901EAE5077}.Debug Build CLI|x86.Build.0 = Debug|Any CPU
-		{2D7D0E51-135C-2CE6-131D-91901EAE5077}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{2D7D0E51-135C-2CE6-131D-91901EAE5077}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{2D7D0E51-135C-2CE6-131D-91901EAE5077}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{2D7D0E51-135C-2CE6-131D-91901EAE5077}.Debug|x64.Build.0 = Debug|Any CPU
-		{2D7D0E51-135C-2CE6-131D-91901EAE5077}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{2D7D0E51-135C-2CE6-131D-91901EAE5077}.Debug|x86.Build.0 = Debug|Any CPU
-		{2D7D0E51-135C-2CE6-131D-91901EAE5077}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{2D7D0E51-135C-2CE6-131D-91901EAE5077}.Release|Any CPU.Build.0 = Release|Any CPU
-		{2D7D0E51-135C-2CE6-131D-91901EAE5077}.Release|x64.ActiveCfg = Release|Any CPU
-		{2D7D0E51-135C-2CE6-131D-91901EAE5077}.Release|x64.Build.0 = Release|Any CPU
-		{2D7D0E51-135C-2CE6-131D-91901EAE5077}.Release|x86.ActiveCfg = Release|Any CPU
-		{2D7D0E51-135C-2CE6-131D-91901EAE5077}.Release|x86.Build.0 = Release|Any CPU
-		{D3CAA24E-051E-5528-1E0B-3FC648974911}.Debug Build CLI|Any CPU.ActiveCfg = Debug|Any CPU
-		{D3CAA24E-051E-5528-1E0B-3FC648974911}.Debug Build CLI|Any CPU.Build.0 = Debug|Any CPU
-		{D3CAA24E-051E-5528-1E0B-3FC648974911}.Debug Build CLI|x64.ActiveCfg = Debug|Any CPU
-		{D3CAA24E-051E-5528-1E0B-3FC648974911}.Debug Build CLI|x64.Build.0 = Debug|Any CPU
-		{D3CAA24E-051E-5528-1E0B-3FC648974911}.Debug Build CLI|x86.ActiveCfg = Debug|Any CPU
-		{D3CAA24E-051E-5528-1E0B-3FC648974911}.Debug Build CLI|x86.Build.0 = Debug|Any CPU
-		{D3CAA24E-051E-5528-1E0B-3FC648974911}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{D3CAA24E-051E-5528-1E0B-3FC648974911}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{D3CAA24E-051E-5528-1E0B-3FC648974911}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{D3CAA24E-051E-5528-1E0B-3FC648974911}.Debug|x64.Build.0 = Debug|Any CPU
-		{D3CAA24E-051E-5528-1E0B-3FC648974911}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{D3CAA24E-051E-5528-1E0B-3FC648974911}.Debug|x86.Build.0 = Debug|Any CPU
-		{D3CAA24E-051E-5528-1E0B-3FC648974911}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{D3CAA24E-051E-5528-1E0B-3FC648974911}.Release|Any CPU.Build.0 = Release|Any CPU
-		{D3CAA24E-051E-5528-1E0B-3FC648974911}.Release|x64.ActiveCfg = Release|Any CPU
-		{D3CAA24E-051E-5528-1E0B-3FC648974911}.Release|x64.Build.0 = Release|Any CPU
-		{D3CAA24E-051E-5528-1E0B-3FC648974911}.Release|x86.ActiveCfg = Release|Any CPU
-		{D3CAA24E-051E-5528-1E0B-3FC648974911}.Release|x86.Build.0 = Release|Any CPU
-		{F5C441DF-6E0F-E320-321C-8CB5DBE78207}.Debug Build CLI|Any CPU.ActiveCfg = Debug|Any CPU
-		{F5C441DF-6E0F-E320-321C-8CB5DBE78207}.Debug Build CLI|Any CPU.Build.0 = Debug|Any CPU
-		{F5C441DF-6E0F-E320-321C-8CB5DBE78207}.Debug Build CLI|x64.ActiveCfg = Debug|Any CPU
-		{F5C441DF-6E0F-E320-321C-8CB5DBE78207}.Debug Build CLI|x64.Build.0 = Debug|Any CPU
-		{F5C441DF-6E0F-E320-321C-8CB5DBE78207}.Debug Build CLI|x86.ActiveCfg = Debug|Any CPU
-		{F5C441DF-6E0F-E320-321C-8CB5DBE78207}.Debug Build CLI|x86.Build.0 = Debug|Any CPU
-		{F5C441DF-6E0F-E320-321C-8CB5DBE78207}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{F5C441DF-6E0F-E320-321C-8CB5DBE78207}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{F5C441DF-6E0F-E320-321C-8CB5DBE78207}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{F5C441DF-6E0F-E320-321C-8CB5DBE78207}.Debug|x64.Build.0 = Debug|Any CPU
-		{F5C441DF-6E0F-E320-321C-8CB5DBE78207}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{F5C441DF-6E0F-E320-321C-8CB5DBE78207}.Debug|x86.Build.0 = Debug|Any CPU
-		{F5C441DF-6E0F-E320-321C-8CB5DBE78207}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{F5C441DF-6E0F-E320-321C-8CB5DBE78207}.Release|Any CPU.Build.0 = Release|Any CPU
-		{F5C441DF-6E0F-E320-321C-8CB5DBE78207}.Release|x64.ActiveCfg = Release|Any CPU
-		{F5C441DF-6E0F-E320-321C-8CB5DBE78207}.Release|x64.Build.0 = Release|Any CPU
-		{F5C441DF-6E0F-E320-321C-8CB5DBE78207}.Release|x86.ActiveCfg = Release|Any CPU
-		{F5C441DF-6E0F-E320-321C-8CB5DBE78207}.Release|x86.Build.0 = Release|Any CPU
 		{80208698-89E4-44D5-A0F0-308F8665B7E6}.Debug Build CLI|Any CPU.ActiveCfg = Debug|Any CPU
 		{80208698-89E4-44D5-A0F0-308F8665B7E6}.Debug Build CLI|Any CPU.Build.0 = Debug|Any CPU
 		{80208698-89E4-44D5-A0F0-308F8665B7E6}.Debug Build CLI|x64.ActiveCfg = Debug|Any CPU
@@ -192,56 +102,11 @@ Global
 		{80208698-89E4-44D5-A0F0-308F8665B7E6}.Release|x64.Build.0 = Release|Any CPU
 		{80208698-89E4-44D5-A0F0-308F8665B7E6}.Release|x86.ActiveCfg = Release|Any CPU
 		{80208698-89E4-44D5-A0F0-308F8665B7E6}.Release|x86.Build.0 = Release|Any CPU
-		{8CC657D6-4051-4B84-9CE3-583BE8293956}.Debug Build CLI|Any CPU.ActiveCfg = Debug|Any CPU
-		{8CC657D6-4051-4B84-9CE3-583BE8293956}.Debug Build CLI|Any CPU.Build.0 = Debug|Any CPU
-		{8CC657D6-4051-4B84-9CE3-583BE8293956}.Debug Build CLI|x64.ActiveCfg = Debug|Any CPU
-		{8CC657D6-4051-4B84-9CE3-583BE8293956}.Debug Build CLI|x64.Build.0 = Debug|Any CPU
-		{8CC657D6-4051-4B84-9CE3-583BE8293956}.Debug Build CLI|x86.ActiveCfg = Debug|Any CPU
-		{8CC657D6-4051-4B84-9CE3-583BE8293956}.Debug Build CLI|x86.Build.0 = Debug|Any CPU
-		{8CC657D6-4051-4B84-9CE3-583BE8293956}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{8CC657D6-4051-4B84-9CE3-583BE8293956}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{8CC657D6-4051-4B84-9CE3-583BE8293956}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{8CC657D6-4051-4B84-9CE3-583BE8293956}.Debug|x64.Build.0 = Debug|Any CPU
-		{8CC657D6-4051-4B84-9CE3-583BE8293956}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{8CC657D6-4051-4B84-9CE3-583BE8293956}.Debug|x86.Build.0 = Debug|Any CPU
-		{8CC657D6-4051-4B84-9CE3-583BE8293956}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{8CC657D6-4051-4B84-9CE3-583BE8293956}.Release|Any CPU.Build.0 = Release|Any CPU
-		{8CC657D6-4051-4B84-9CE3-583BE8293956}.Release|x64.ActiveCfg = Release|Any CPU
-		{8CC657D6-4051-4B84-9CE3-583BE8293956}.Release|x64.Build.0 = Release|Any CPU
-		{8CC657D6-4051-4B84-9CE3-583BE8293956}.Release|x86.ActiveCfg = Release|Any CPU
-		{8CC657D6-4051-4B84-9CE3-583BE8293956}.Release|x86.Build.0 = Release|Any CPU
-		{DB991CF3-4D4C-41FF-A13C-302730BBA101}.Debug Build CLI|Any CPU.ActiveCfg = Debug|Any CPU
-		{DB991CF3-4D4C-41FF-A13C-302730BBA101}.Debug Build CLI|Any CPU.Build.0 = Debug|Any CPU
-		{DB991CF3-4D4C-41FF-A13C-302730BBA101}.Debug Build CLI|x64.ActiveCfg = Debug|Any CPU
-		{DB991CF3-4D4C-41FF-A13C-302730BBA101}.Debug Build CLI|x64.Build.0 = Debug|Any CPU
-		{DB991CF3-4D4C-41FF-A13C-302730BBA101}.Debug Build CLI|x86.ActiveCfg = Debug|Any CPU
-		{DB991CF3-4D4C-41FF-A13C-302730BBA101}.Debug Build CLI|x86.Build.0 = Debug|Any CPU
-		{DB991CF3-4D4C-41FF-A13C-302730BBA101}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{DB991CF3-4D4C-41FF-A13C-302730BBA101}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{DB991CF3-4D4C-41FF-A13C-302730BBA101}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{DB991CF3-4D4C-41FF-A13C-302730BBA101}.Debug|x64.Build.0 = Debug|Any CPU
-		{DB991CF3-4D4C-41FF-A13C-302730BBA101}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{DB991CF3-4D4C-41FF-A13C-302730BBA101}.Debug|x86.Build.0 = Debug|Any CPU
-		{DB991CF3-4D4C-41FF-A13C-302730BBA101}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{DB991CF3-4D4C-41FF-A13C-302730BBA101}.Release|Any CPU.Build.0 = Release|Any CPU
-		{DB991CF3-4D4C-41FF-A13C-302730BBA101}.Release|x64.ActiveCfg = Release|Any CPU
-		{DB991CF3-4D4C-41FF-A13C-302730BBA101}.Release|x64.Build.0 = Release|Any CPU
-		{DB991CF3-4D4C-41FF-A13C-302730BBA101}.Release|x86.ActiveCfg = Release|Any CPU
-		{DB991CF3-4D4C-41FF-A13C-302730BBA101}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
-		{7BA12A29-ED85-E63D-CA91-13C358FC7980} = {609F40C5-C560-40E6-76C7-691311A42DF0}
-		{8CC657D6-4051-4B84-9CE3-583BE8293956} = {7BA12A29-ED85-E63D-CA91-13C358FC7980}
-		{DB991CF3-4D4C-41FF-A13C-302730BBA101} = {BC596A2F-68F5-D70E-F009-89031174F6D9}
-		{121F60C1-973F-1D96-1656-D2C31FCF054E} = {7BA12A29-ED85-E63D-CA91-13C358FC7980}
-		{BC596A2F-68F5-D70E-F009-89031174F6D9} = {121F60C1-973F-1D96-1656-D2C31FCF054E}
-		{F5C441DF-6E0F-E320-321C-8CB5DBE78207} = {7BA12A29-ED85-E63D-CA91-13C358FC7980}
-		{2D7D0E51-135C-2CE6-131D-91901EAE5077} = {7BA12A29-ED85-E63D-CA91-13C358FC7980}
-		{D3CAA24E-051E-5528-1E0B-3FC648974911} = {BC596A2F-68F5-D70E-F009-89031174F6D9}
-		{52730E23-242A-9661-50AE-36F963D3B553} = {BC596A2F-68F5-D70E-F009-89031174F6D9}
 		{595D9376-81D5-4163-9045-BD1D72A45B16} = {609F40C5-C560-40E6-76C7-691311A42DF0}
 		{1A14997D-3FE4-87FE-598D-128E116CD8AD} = {609F40C5-C560-40E6-76C7-691311A42DF0}
 	EndGlobalSection
@@ -249,17 +114,9 @@ Global
 		SolutionGuid = {AD240CF6-8533-4CAC-BEB9-3C93FFD34FF7}
 	EndGlobalSection
 	GlobalSection(SharedMSBuildProjectFiles) = preSolution
-		Dependencies\AudioPlugSharp\Dependencies\UILayout\UILayout.DefaultTextures\UILayout.DefaultTextures.projitems*{52730e23-242a-9661-50ae-36f963d3b553}*SharedItemsImports = 5
-		Dependencies\AudioPlugSharp\Dependencies\UILayout\UILayout.MonoGame.Game\UILayout.MonoGame.Game.projitems*{52730e23-242a-9661-50ae-36f963d3b553}*SharedItemsImports = 5
-		Dependencies\AudioPlugSharp\Dependencies\UILayout\UILayout.MonoGame\UILayout.MonoGame.projitems*{52730e23-242a-9661-50ae-36f963d3b553}*SharedItemsImports = 5
-		Dependencies\AudioPlugSharp\Dependencies\UILayout\UILayout\UILayout.projitems*{52730e23-242a-9661-50ae-36f963d3b553}*SharedItemsImports = 5
 		Dependencies\OpenSongChart\SongFormat\SongFormat.projitems*{595d9376-81d5-4163-9045-bd1d72a45b16}*SharedItemsImports = 13
 		ChartPlayerShared\ChartPlayerShared.projitems*{d2d7b37a-fa58-4292-b4de-2f24eff36b60}*SharedItemsImports = 5
 		Dependencies\OpenSongChart\SongFormat\SongFormat.projitems*{d2d7b37a-fa58-4292-b4de-2f24eff36b60}*SharedItemsImports = 5
-		Dependencies\AudioPlugSharp\Dependencies\UILayout\UILayout.CrossPlatform\UILayout.CrossPlatform.projitems*{d3caa24e-051e-5528-1e0b-3fc648974911}*SharedItemsImports = 5
-		Dependencies\AudioPlugSharp\Dependencies\UILayout\UILayout.DefaultTextures\UILayout.DefaultTextures.projitems*{d3caa24e-051e-5528-1e0b-3fc648974911}*SharedItemsImports = 5
-		Dependencies\AudioPlugSharp\Dependencies\UILayout\UILayout.MonoGame\UILayout.MonoGame.projitems*{d3caa24e-051e-5528-1e0b-3fc648974911}*SharedItemsImports = 5
-		Dependencies\AudioPlugSharp\Dependencies\UILayout\UILayout\UILayout.projitems*{d3caa24e-051e-5528-1e0b-3fc648974911}*SharedItemsImports = 5
 		ChartPlayerShared\ChartPlayerShared.projitems*{e89d1bac-28e4-434d-857a-3be1d35e279c}*SharedItemsImports = 13
 	EndGlobalSection
 EndGlobal
