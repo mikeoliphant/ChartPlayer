@@ -785,6 +785,10 @@ namespace ChartPlayer
                 }
                 else
                 {
+                    // A new song: the last one's repeat section doesn't apply (a reload keeps it)
+                    LoopMarkerStartSecond = -1;
+                    LoopMarkerEndSecond = -1;
+
                     SongStatsEntry stats = songIndex.GetSongStats(song, songList.CurrentInstrument);
 
                     stats.LastPlayed = DateTime.Now;
