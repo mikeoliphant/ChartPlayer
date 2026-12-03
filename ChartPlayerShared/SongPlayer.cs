@@ -32,7 +32,18 @@ namespace ChartPlayer
                 return (currentPlaybackSample >= totalSamples);
             }
         }
-        public ESongTuningMode SongTuningMode { get; set; } = ESongTuningMode.A440;
+        /// <summary>None turns the pitch shift off. The tuning offset is set when a song loads (<see cref="GetTuningOffsetSemitones"/>).</summary>
+        public ESongTuningMode SongTuningMode
+        {
+            get { return songTuningMode; }
+
+            set
+            {
+                songTuningMode = value;
+
+                UpdatePitchShift();
+            }
+        }
         public double TuningOffsetSemitones { get; private set; } = 0;
         public double PitchShiftSemitones { get; private set; } = 0;
         public float[] Loudness { get; } = new float[512];
@@ -50,6 +61,7 @@ namespace ChartPlayer
         RubberBandStretcherStereo stretcher = null;
         float[][] stretchBuf = new float[2][];
         double pitchShift = 1.0;
+        ESongTuningMode songTuningMode = ESongTuningMode.A440;
         float linearGain = 1.0f;
         const float SmoothEpsilon = .0001f;
 
@@ -104,13 +116,52 @@ namespace ChartPlayer
         {
             double semitones = TuningOffsetSemitones - PitchShiftSemitones;
 
-            if ((SongTuningMode != ESongTuningMode.None) && (semitones != 0))
-                pitchShift = 1.0 / Math.Pow(2, (double)semitones / 12.0);
+            // Back to 1 too: no shift (transposed back to 0, or None)
+            pitchShift = ((SongTuningMode != ESongTuningMode.None) && (semitones != 0)) ? 1.0 / Math.Pow(2, (double)semitones / 12.0) : 1.0;
 
             if (stretcher != null)
             {
                 stretcher.SetPitchScale(pitchShift);
             }
+        }
+
+        /// <summary>
+        /// The tuning offset a tuning mode gives the loaded song's part (what <see cref="TuningOffsetSemitones"/> is set
+        /// to when it loads): a song needs loading again for a new mode only when this differs.
+        /// </summary>
+        public double GetTuningOffsetSemitones(ESongTuningMode tuningMode)
+        {
+            if (SongInstrumentPart.InstrumentType == ESongInstrumentType.Drums)
+                return 0;
+
+            double offset = 0;
+
+            if (tuningMode > ESongTuningMode.A440)
+            {
+                if ((SongInstrumentPart.Tuning != null) && SongInstrumentPart.Tuning.IsOffsetFromStandard())
+                    offset = SongInstrumentPart.Tuning.StringSemitoneOffsets[1];
+            }
+
+            if (tuningMode != ESongTuningMode.None)
+                offset += (double)Song.A440CentsOffset / 100.0;
+
+            offset %= 12;
+
+            if (offset > 6)
+            {
+                offset = 12 - offset;
+            }
+            else if (offset < -6)
+            {
+                offset += 12;
+            }
+
+            if (tuningMode > ESongTuningMode.EStandard)
+            {
+                offset += (tuningMode - ESongTuningMode.EStandard);  // For tunings lower than E Standard
+            }
+
+            return offset;
         }
 
         public void SetSong(string songPath, SongData song, SongInstrumentPart part)
@@ -157,33 +208,7 @@ namespace ChartPlayer
                 SongStructure = JsonSerializer.Deserialize<SongStructure>(structStream, SerializationUtil.CondensedSerializerOptions);
             }
 
-            if (part.InstrumentType != ESongInstrumentType.Drums)
-            {
-                if (SongTuningMode > ESongTuningMode.A440)
-                {
-                    if ((part.Tuning != null) && part.Tuning.IsOffsetFromStandard())
-                        TuningOffsetSemitones = part.Tuning.StringSemitoneOffsets[1];
-                }
-
-                if (SongTuningMode != ESongTuningMode.None)
-                   TuningOffsetSemitones += (double)Song.A440CentsOffset / 100.0;
-
-                TuningOffsetSemitones %= 12;
-
-                if (TuningOffsetSemitones > 6)
-                {
-                    TuningOffsetSemitones = 12 - TuningOffsetSemitones;
-                }
-                else if (TuningOffsetSemitones < -6)
-                {
-                    TuningOffsetSemitones += 12;
-                }
-
-                if (SongTuningMode > ESongTuningMode.EStandard)
-                {
-                    TuningOffsetSemitones += (SongTuningMode - ESongTuningMode.EStandard);  // For tunings lower than E Standard
-                }
-            }
+            TuningOffsetSemitones = GetTuningOffsetSemitones(SongTuningMode);
 
             SongInstrumentPart vocalPart = song.InstrumentParts.Where(p => (p.InstrumentType == ESongInstrumentType.Vocals)).Where(p => p.ArrangementName == part.ArrangementName).FirstOrDefault();
 

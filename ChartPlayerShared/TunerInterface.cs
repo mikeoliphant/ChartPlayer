@@ -257,6 +257,9 @@ namespace ChartPlayer
                     tunerCentsDisplay.StringBuilder.Append((runningCentsOffset > 0) ? "+" : "-");
 
                 tunerCentsDisplay.StringBuilder.AppendNumber(Math.Abs(intOffset));
+
+                // The readouts are centered
+                noteDisplay.UpdateContentLayout();
             }
             else
             {
@@ -278,6 +281,8 @@ namespace ChartPlayer
                 tunerNoteDisplay.StringBuilder.Append(noteNames[(int)closestNote.Note]);
 
                 lastClosestNote = (int)closestNote.Note;
+
+                noteDisplay.UpdateContentLayout();
             }
 
             float closestY = (tunerImageHeight / 2) - 1;

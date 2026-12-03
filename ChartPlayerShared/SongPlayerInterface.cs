@@ -23,6 +23,9 @@ namespace ChartPlayer
         SongIndex songIndex;
 
         SongPlayer songPlayer;
+        SongIndexEntry currentSong;
+        ESongInstrumentType currentInstrumentType;
+        string currentPartName;
         SongSectionInterface sectionInterface;
         ImageElement waveFormDisplay;
         WaveFormRenderer waveFormRenderer;
@@ -56,6 +59,7 @@ namespace ChartPlayer
         bool needSeek = false;
         float seekSecs = 0;
 
+        UIElementWrapper playTimeTextWrapper;
         StringBuilderTextBlock playTimeText;
 
         int currentMinute = 0;
@@ -488,7 +492,7 @@ namespace ChartPlayer
             pauseButton.Frame.ContentPadding = transportPadding;
             playTimeStack.Children.Add(pauseButton);
 
-            UIElementWrapper playTimeTextWrapper = new UIElementWrapper()
+            playTimeTextWrapper = new UIElementWrapper()
             {
                 VerticalAlignment = EVerticalAlignment.Stretch,
                 DesiredWidth = 80
@@ -564,7 +568,15 @@ namespace ChartPlayer
                 songPlayer.SetPlaybackSpeed(newSpeed);
             }
 
-            speedButton.Text = (newSpeed * 100).ToString("0") + "%";
+            string speedText = (newSpeed * 100).ToString("0") + "%";
+
+            // "100%" and "75%" differ in width, which moves the bar's other controls
+            if (speedText != speedButton.Text)
+            {
+                speedButton.Text = speedText;
+
+                UpdateContentLayout();
+            }
         }
 
         void SetPitchShift(double pitchShift)
@@ -652,6 +664,28 @@ namespace ChartPlayer
 
         public void SetSong(SongIndexEntry song, ESongInstrumentType instrumentType, string partName)
         {
+            LoadSong(song, instrumentType, partName, previous: null);
+        }
+
+        /// <summary>
+        /// Loads the current song again, where it was: for what only takes effect on load (a new sample rate, the
+        /// tuning mode, muted stems).
+        /// </summary>
+        public void ReloadSong()
+        {
+            if ((currentSong == null) || (songPlayer == null))
+                return;
+
+            LoadSong(currentSong, currentInstrumentType, currentPartName, previous: songPlayer);
+        }
+
+        // With a previous player, a reload: its position, pause and pitch shift carry over, and it isn't counted as a play
+        void LoadSong(SongIndexEntry song, ESongInstrumentType instrumentType, string partName, SongPlayer previous)
+        {
+            currentSong = song;
+            currentInstrumentType = instrumentType;
+            currentPartName = partName;
+
             ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.CurrentInstrument = songList.CurrentInstrument;
             ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.SongListSortColumn = (songList.SongList.CurrentSortColumn != null) ? songList.SongList.CurrentSortColumn.DisplayName : null;
             ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.SongListSortReversed = songList.SongList.CurrentSortReverse;
@@ -683,9 +717,16 @@ namespace ChartPlayer
                 SpeedChanged((float)speedSlider.Value);
                 songPlayer.SongTuningMode = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.SongTuningMode;
                 songPlayer.MutePartStems = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.MutePartStems;
-                SetPitchShift(0);
+                SetPitchShift((previous != null) ? previous.PitchShiftSemitones : 0);
 
                 songPlayer.SetSong(songPath, songData, part);
+
+                // Where the previous one was, before the audio thread gets it
+                if (previous != null)
+                {
+                    songPlayer.SeekTime(previous.CurrentSecond);
+                    songPlayer.Paused = previous.Paused;
+                }
 
                 if (ChartPlayerGame.Instance.Scene3D != null)
                 {
@@ -736,12 +777,21 @@ namespace ChartPlayer
                     tunerButton.Visible = true;
                 }
 
-                SongStatsEntry stats = songIndex.GetSongStats(song, songList.CurrentInstrument);
+                if (previous != null)
+                {
+                    (ChartPlayerGame.Instance.Scene3D as ChartScene3D)?.ResetScore(previous.CurrentSecond);
 
-                stats.LastPlayed = DateTime.Now;
-                stats.NumPlays++;
+                    pauseButton.SetPressed(songPlayer.Paused);
+                }
+                else
+                {
+                    SongStatsEntry stats = songIndex.GetSongStats(song, songList.CurrentInstrument);
 
-                songIndex.SaveStats(songList.CurrentInstrument);
+                    stats.LastPlayed = DateTime.Now;
+                    stats.NumPlays++;
+
+                    songIndex.SaveStats(songList.CurrentInstrument);
+                }
 
                 songNameText.Text = song.SongName;
                 songArtistText.Text = song.ArtistName;
@@ -954,9 +1004,19 @@ namespace ChartPlayer
 
         void ApplySettings(SongPlayerSettings settings)
         {
+            // Muted stems and the tuning offset take effect when a song loads: reloaded only if they change for this song
+            // (E Standard to None changes nothing for a song in E Standard at A440)
             if (songPlayer != null)
             {
-                songPlayer.SongTuningMode = settings.SongTuningMode;
+                if ((songPlayer.MutePartStems != settings.MutePartStems) ||
+                    (songPlayer.GetTuningOffsetSemitones(settings.SongTuningMode) != songPlayer.TuningOffsetSemitones))
+                {
+                    ReloadSong();
+                }
+                else
+                {
+                    songPlayer.SongTuningMode = settings.SongTuningMode;
+                }
             }
 
             if ((ChartPlayerGame.Instance.Scene3D as ChartScene3D) != null)
@@ -1013,6 +1073,13 @@ namespace ChartPlayer
 
         protected override void DrawContents()
         {
+            if (ChartPlayerGame.Instance.Plugin.SongReloadNeeded)
+            {
+                ChartPlayerGame.Instance.Plugin.SongReloadNeeded = false;
+
+                ReloadSong();
+            }
+
             if (songPlayer != null)
             {
                 if (lastLoadedLoudness != songPlayer.LoadedLoudness)
@@ -1053,6 +1120,9 @@ namespace ChartPlayer
                     playTimeText.StringBuilder.AppendNumber(currentMinute);
                     playTimeText.StringBuilder.Append(':');
                     playTimeText.StringBuilder.AppendNumber(currentSecond, 2);
+
+                    // Centered, and digits differ in width
+                    playTimeTextWrapper.UpdateContentLayout();
                 }
 
                 // Not while the user drags it (the drag seeks)

@@ -19,6 +19,9 @@ namespace ChartPlayer
         public IMidiHandler MidiHandler { get; set; } = null;
         public float CurrentInputLevel { get; private set; } = 0;
 
+        /// <summary>The loaded song was decoded for another sample rate: the song player reloads it (and clears this).</summary>
+        public volatile bool SongReloadNeeded;
+
         FloatAudioIOPort stereoInput;
         FloatAudioIOPort stereoOutput;
         AudioPluginParameter pedalParameter;
@@ -149,9 +152,12 @@ namespace ChartPlayer
         {
             base.InitializeProcessing();
 
-            if (SongPlayer != null)
+            // A song is decoded for the rate it was loaded at: on a new rate, silence until the song player reloads it
+            if ((SongPlayer != null) && (SongPlayer.PlaybackSampleRate != Host.SampleRate))
             {
-                SongPlayer.SetPlaybackSampleRate(Host.SampleRate);
+                SongPlayer = null;
+
+                SongReloadNeeded = true;
             }
 
             SampleHistory.SetSize((int)Host.SampleRate);

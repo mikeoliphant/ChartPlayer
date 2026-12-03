@@ -210,6 +210,8 @@ namespace ChartPlayer
                     {
                         prop.SetValue(obj, value);
                         button.Text = Enum.GetName(enumType, prop.GetValue(obj));
+
+                        Layout.Current.UpdateLayout();
                     }
                 });
             }
