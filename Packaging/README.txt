@@ -11,8 +11,7 @@ package.
 
 This package has ChartPlayer as an application and as a plugin for DAWs (Digital Audio Workstations):
 
-- ChartPlayer: the application. Run ChartPlayer (ChartPlayer.exe on Windows) in that folder. On Linux, you may have
-  to make it executable first: chmod u+x ChartPlayer
+- ChartPlayer: the application. Run ChartPlayer (ChartPlayer.exe on Windows) in that folder.
 - clap and vst3: the plugin, in CLAP and VST3 formats. For your DAW to see it, copy the ChartPlayerPlugin folder to
   your CLAP folder, or ChartPlayerPlugin.vst3 to your VST3 folder:
   - Windows: "C:\Program Files\Common Files\CLAP" and "C:\Program Files\Common Files\VST3"
