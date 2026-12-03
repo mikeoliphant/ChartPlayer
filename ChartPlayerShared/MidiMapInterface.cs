@@ -103,7 +103,7 @@ namespace ChartPlayer
                 });
             }
             //AddInput(new DialogInput { Text = "Load Custom", Action = MidiEditor.Instance.LoadCustomMidiMap, CloseOnInput = true });
-            AddInput(new DialogInput { Text = "Cancel", CloseOnInput = true });
+            AddInput(new DialogInput { Text = "Cancel", CloseOnInput = true, IsCancel = true });
         }
 
         void SaveAs(string name)
@@ -422,7 +422,7 @@ namespace ChartPlayer
             UpdateDisplay();
 
             AddInput(new DialogInput { Text = "Update", Action = UpdateVoice, CloseOnInput = true });
-            AddInput(new DialogInput { Text = "Cancel", CloseOnInput = true });
+            AddInput(new DialogInput { Text = "Cancel", CloseOnInput = true, IsCancel = true });
         }
 
         void UpdateDisplay()

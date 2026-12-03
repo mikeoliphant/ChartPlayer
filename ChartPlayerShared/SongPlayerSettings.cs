@@ -64,7 +64,7 @@ namespace ChartPlayer
             AddInput(new DialogInput { Text = "Apply", Action = Apply, CloseOnInput = true });
             AddInput(new DialogInput { Text = "Save as Default", Action = SaveDefault, CloseOnInput = false });
             AddInput(new DialogInput { Text = "Restore Default", Action = RestoreDefault, CloseOnInput = false });
-            AddInput(new DialogInput { Text = "Cancel", CloseOnInput = true });
+            AddInput(new DialogInput { Text = "Cancel", CloseOnInput = true, IsCancel = true });
         }
 
         void UpdateDisplay()

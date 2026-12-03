@@ -97,7 +97,8 @@ namespace ChartPlayer
             AddInput(new DialogInput()
             {
                 Text = "Close",
-                CloseOnInput = true
+                CloseOnInput = true,
+                IsCancel = true
             });
 
             AddInput(new DialogInput()
