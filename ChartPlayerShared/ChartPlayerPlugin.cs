@@ -34,7 +34,7 @@ namespace ChartPlayer
             PluginVersion = "1.0.0";
 
             // Unique 64bit ID for the plugin
-            PluginID = 0x5DE6625BF8214E2F;
+            LegacyPluginID = 0x5DE6625BF8214E2F;
 
             // Drum kits play ChartPlayer through MIDI note input
             HasMidiInput = true;
