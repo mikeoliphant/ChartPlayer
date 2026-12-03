@@ -9,17 +9,19 @@ It runs as an application, or as a plugin (CLAP or VST3) inside your DAW so that
 # Features
 
 * Support for guitar, bass, drums, keys and vocals
-* Song browser
+* Song browser with favorites, tags, play counts
 * Very fast startup and song loading
 * 3D, "note highway" display
 * Note/chord detection
+* Drum detection from MIDI device
 * Pitch shifting of songs to match desired guitar tuning
-* Adjustable song playback speed
+* Adjustable song playback speed and transposition
+* Tuner
 * Section looping
 
 # Platforms Supported
 
-ChartPlayer runs on Windows and Linux.
+ChartPlayer runs on Windows and Linux. Audio support is ASIO or JACK on Windows and JACK or ALSA on Linux.
 
 # Downloading
 
@@ -34,9 +36,7 @@ Or unpack the .zip file instead:
 * **ChartPlayer**: the application. Run ChartPlayer.exe from that folder.
 * **clap** and **vst3**: the plugin. Copy the **ChartPlayerPlugin** folder to "C:\Program Files\Common Files\CLAP", or **ChartPlayerPlugin.vst3** to "C:\Program Files\Common Files\VST3".
 
-# Running under Jack in Linux
-
-If you had an older version of ChartPlayer installed, remove its "ChartPlayer" folder from your VST3 folder.
+If you had an older version of the ChartPlayer VST installed, remove its "ChartPlayer" folder from your VST3 folder.
 
 # Installing on Linux
 
@@ -45,9 +45,11 @@ Unpack the .tar.gz file (`tar -xzf ChartPlayer-<version>-linux-x64.tar.gz`):
 * **ChartPlayer**: the application. Run ChartPlayer from that folder. It plays through JACK or ALSA.
 * **clap** and **vst3**: the plugin. Copy the **ChartPlayerPlugin** folder to ~/.clap, or **ChartPlayerPlugin.vst3** to ~/.vst3. The plugin needs the [.NET 10 Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) installed.
 
+On Linux, speed and pitch shifting need Rubber Band (librubberband2) installed.
+
 # Where to get songs
 
-ChartPlayer plays songs in tne [OpenSongChart](https://github.com/mikeoliphant/OpenSongChart) format. There is a [ChartConverter tool for converting songs from other formats](https://github.com/mikeoliphant/ChartConverter).
+ChartPlayer plays songs in the [OpenSongChart](https://github.com/mikeoliphant/OpenSongChart) format. There is a [ChartConverter tool for converting songs from other formats](https://github.com/mikeoliphant/ChartConverter).
 
 # Building From Source
 
@@ -60,3 +62,9 @@ git clone --recurse-submodules https://github.com/mikeoliphant/ChartPlayer
 Building should be straightforward using Visual Studio, or `dotnet build ChartPlayer.sln`. AudioPlugSharp and UILayout come from NuGet.
 
 Each build of ChartPlayerPlugin puts the plugin's CLAP and VST3 bundles in its output folder, in **clap** and **vst3**.
+
+# Troubleshooting
+
+If you are having trouble getting ChartPlayer to work, please check out troubleshooting instructions here:
+
+https://github.com/mikeoliphant/ChartPlayer/blob/master/Troubleshooting.md
