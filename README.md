@@ -23,6 +23,8 @@ It runs as an application, or as a plugin (CLAP or VST3) inside your DAW so that
 
 ChartPlayer runs on Windows and Linux. Audio support is ASIO or JACK on Windows and JACK or ALSA on Linux.
 
+Mac support is currently unavailable. It could be brought back, but will take some work. If you are a Mac user who is will to do some testing, please open an issue.
+
 # Downloading
 
 You can download ChartPlayer from releases section [here](https://github.com/mikeoliphant/ChartPlayer/releases/latest).
