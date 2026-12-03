@@ -399,23 +399,57 @@ namespace ChartPlayer
 
             string statsFile = Path.Combine(basePath, "stats" + instrumentType + ".json");
 
-            if (File.Exists(statsFile))
+            SongStats loaded = TryLoad(statsFile);
+
+            // Unreadable: moved aside (so the next save doesn't back it up over the good backup), then the backup
+            if ((loaded == null) && File.Exists(statsFile))
             {
                 try
                 {
-                    using (Stream statStream = File.OpenRead(statsFile))
-                    {
-                        stats = JsonSerializer.Deserialize<SongStats>(statStream);
-                    }
+                    File.Move(statsFile, statsFile + ".bad", overwrite: true);
+
+                    Logger.Log("Stats file " + statsFile + " unreadable: kept as .bad, trying the backup");
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    Logger.Log("Stats file " + statsFile + " unreadable and couldn't be moved aside: " + ex.Message);
+                }
+
+                loaded = TryLoad(statsFile + ".bak");
             }
+
+            if (loaded != null)
+                stats = loaded;
 
             stats.filename = statsFile;
 
             return stats;
         }
 
+        static SongStats TryLoad(string file)
+        {
+            if (!File.Exists(file))
+                return null;
+
+            try
+            {
+                using (Stream statStream = File.OpenRead(file))
+                {
+                    return JsonSerializer.Deserialize<SongStats>(statStream);
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Log("Couldn't read stats file " + file + ": " + ex.Message);
+
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Writes a new file, flushed to disk, then renames it over the old one, which is kept as a backup first: a write
+        /// cut short leaves the last good stats in one of them.
+        /// </summary>
         public void Save()
         {
             if (string.IsNullOrEmpty(filename))
@@ -423,9 +457,26 @@ namespace ChartPlayer
                 throw new InvalidOperationException();
             }
 
-            using (Stream indexStream = File.Create(filename))
+            string tempFile = filename + ".tmp";
+
+            try
             {
-                JsonSerializer.Serialize(indexStream, this);
+                using (FileStream tempStream = new FileStream(tempFile, FileMode.Create, FileAccess.Write))
+                {
+                    JsonSerializer.Serialize(tempStream, this);
+
+                    tempStream.Flush(flushToDisk: true);
+                }
+
+                if (File.Exists(filename))
+                    File.Copy(filename, filename + ".bak", overwrite: true);
+
+                File.Move(tempFile, filename, overwrite: true);
+            }
+            catch (Exception ex)
+            {
+                // Not saving stats isn't worth failing what saved them (loading a song)
+                Logger.Log("Couldn't save stats file " + filename + ": " + ex.Message);
             }
         }
     }
