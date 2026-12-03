@@ -255,6 +255,9 @@ namespace ChartPlayer
                 VerticalAlignment = EVerticalAlignment.Center,
                 PressAction = delegate
                 {
+                    // "Current" and "All" differ in width
+                    bottomInterface.UpdateContentLayout();
+
                     SetCurrentSongs();
                 }
             };
