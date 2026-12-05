@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
-using RubberBandSharp;
+using SigDsp;
 using SongFormat;
 
 namespace ChartPlayer
@@ -52,57 +52,32 @@ namespace ChartPlayer
         public bool MutePartStems { get; set; } = false;
 
         VorbisMixer vorbisReader;
-        WdlResampler resampler;
         float seekTime = -1;
         long totalSamples;
         long currentPlaybackSample = 0;
         Thread decodeThread = null;
         float[][] sampleData = new float[2][];
-        RubberBandStretcherStereo stretcher = null;
-        float[][] stretchBuf = new float[2][];
-        double pitchShift = 1.0;
         ESongTuningMode songTuningMode = ESongTuningMode.A440;
         float linearGain = 1.0f;
         const float SmoothEpsilon = .0001f;
 
-        public SongPlayer()
-        {
-            resampler = new WdlResampler();
-
-            resampler.SetMode(true, 2, false);
-            resampler.SetFilterParms();
-            resampler.SetFeedMode(false); // output driven
-        }
+        // Speed and pitch: SigDsp's stretcher, playing the decoded song. The UI thread sets what it should play at; the
+        // audio thread hands it to the stretcher at the start of a block (it isn't safe to change mid-block).
+        TimeStretcher<float> stretcher = null;
+        volatile float shiftSemitones = 0;
+        bool stretching = false;
 
         public void SetPlaybackSampleRate(double playbackRate)
         {
             this.PlaybackSampleRate = playbackRate;
 
-            try
-            {
-                stretcher = new RubberBandStretcherStereo((int)playbackRate,
-                    RubberBandStretcher.Options.ProcessRealTime |
-                    RubberBandStretcher.Options.WindowShort |
-                    RubberBandStretcher.Options.FormantPreserved |
-                    RubberBandStretcher.Options.PitchHighConsistency);
-            }
-            catch { }
-
-            if (stretcher != null)
-            {
-                stretcher.SetTimeRatio(1.0 / PlaybackSpeed);
-                stretcher.SetPitchScale(pitchShift);
-            }
+            stretcher = new TimeStretcher<float>();
+            stretcher.Init(playbackRate);
         }
 
         public void SetPlaybackSpeed(float speed)
         {
             PlaybackSpeed = speed;
-
-            if (stretcher != null)
-            {
-                stretcher.SetTimeRatio(1.0 / speed);
-            }
         }
 
         public void SetPitchShiftSemitones(double semitones)
@@ -114,15 +89,10 @@ namespace ChartPlayer
 
         void UpdatePitchShift()
         {
-            double semitones = TuningOffsetSemitones - PitchShiftSemitones;
+            double semitones = PitchShiftSemitones - TuningOffsetSemitones;
 
-            // Back to 1 too: no shift (transposed back to 0, or None)
-            pitchShift = ((SongTuningMode != ESongTuningMode.None) && (semitones != 0)) ? 1.0 / Math.Pow(2, (double)semitones / 12.0) : 1.0;
-
-            if (stretcher != null)
-            {
-                stretcher.SetPitchScale(pitchShift);
-            }
+            // 0 too for no shift (transposed back to 0, or None)
+            shiftSemitones = (SongTuningMode != ESongTuningMode.None) ? (float)semitones : 0;
         }
 
         /// <summary>
@@ -168,9 +138,6 @@ namespace ChartPlayer
         {
             this.Song = song;
             this.SongInstrumentPart = part;
-
-            stretchBuf[0] = new float[1024];
-            stretchBuf[1] = new float[1024];
 
             if (part.InstrumentType == ESongInstrumentType.Drums)
             {
@@ -253,8 +220,6 @@ namespace ChartPlayer
 
             UpdatePitchShift();
 
-            resampler.SetRates(vorbisReader.SampleRate, PlaybackSampleRate);
-
             totalSamples = (long)Math.Ceiling(PlaybackSampleRate * SongLengthSeconds);
 
             sampleData[0] = new float[totalSamples];
@@ -278,6 +243,9 @@ namespace ChartPlayer
                 currentPlaybackSample = (int)((seekTime / SongLengthSeconds) * totalSamples);
 
                 seekTime = -1;
+
+                // The stretcher starts over there, if it's playing
+                stretching = false;
             }
 
             if (Paused || FinishedPlaying)
@@ -288,7 +256,17 @@ namespace ChartPlayer
                 return;
             }
 
-            if ((stretcher == null) || ((pitchShift == 1.0f) && (PlaybackSpeed == 1.0f)))
+            float semitones = shiftSemitones;
+            bool stretch = (stretcher != null) && ((semitones != 0) || (PlaybackSpeed != 1.0f));
+
+            // Into the stretcher: it starts where the song is (at speed 1 with no shift it plays the song as it is, so
+            // nothing jumps)
+            if (stretch && !stretching)
+                stretcher.Position = currentPlaybackSample;
+
+            stretching = stretch;
+
+            if (!stretch)
             {
                 int samples = (int)Math.Min(leftChannel.Length, totalSamples - currentPlaybackSample);
 
@@ -308,55 +286,14 @@ namespace ChartPlayer
             }
             else
             {
-                uint samplesNeeded = (uint)leftChannel.Length;
+                stretcher.Speed = PlaybackSpeed;
+                stretcher.SetSemitones(semitones);
 
-                int pos = 0;
+                int played = stretcher.Process(sampleData[0], sampleData[1], leftChannel, rightChannel);
 
-                while (samplesNeeded > 0)
-                {
-                    int avail = stretcher.Available();
-
-                    if (avail > 0)
-                    {
-                        uint toRead = (uint)Math.Min(avail, samplesNeeded);
-
-                        uint read = stretcher.Retrieve(stretchBuf[0], stretchBuf[1], toRead);
-
-                        if (read != toRead)
-                            throw new Exception();
-
-                        for (int i = 0; i < toRead; i++)
-                        {
-                            leftChannel[pos] = stretchBuf[0][i];
-                            rightChannel[pos] = stretchBuf[1][i];
-
-                            pos++;
-                        }
-
-                        samplesNeeded -= toRead;
-
-                        continue;
-                    }
-                    else
-                    {
-                        uint stretchSamplesRequired = stretcher.GetSamplesRequired();
-
-                        if (stretchSamplesRequired > (totalSamples - currentPlaybackSample))
-                        {
-                            // We're at the end
-
-                            leftChannel.Clear();
-                            rightChannel.Clear();
-
-                            return;
-                        }
-
-                        stretcher.Process(new ReadOnlySpan<float>(sampleData[0], (int)currentPlaybackSample, (int)stretchSamplesRequired),
-                            new ReadOnlySpan<float>(sampleData[1], (int)currentPlaybackSample, (int)stretchSamplesRequired), stretchSamplesRequired, isFinal: false);
-
-                        currentPlaybackSample += stretchSamplesRequired;
-                    }
-                }
+                // Where the song is heard (attacks land on it, so the chart follows the audio); the end once it runs out
+                currentPlaybackSample = (played < leftChannel.Length) ? totalSamples :
+                    Math.Clamp((long)Math.Round(stretcher.Position), 0, totalSamples);
             }
 
             if (LoadedLoudness > (Loudness.Length * .2f))
@@ -382,76 +319,131 @@ namespace ChartPlayer
         {
             long currentOutputOffset = 0;
 
-            float[] tempBuffer = new float[1024];
-
-            long framesLeft = vorbisReader.TotalSamples;
-
             LoadedLoudness = 0;
             float binLoud = 0;
             int samplesPerBin = (int)Math.Ceiling(totalSamples / (float)Loudness.Length);
 
-            while (framesLeft > 0)
+            // One decoded frame into the song's buffer (and its loudness); false once the buffer is full
+            bool WriteFrame(float left, float right)
             {
-                int samplesRequested = (int)Math.Min(framesLeft * 2, tempBuffer.Length);
-                int framesRequested = samplesRequested / 2;
+                if (currentOutputOffset == totalSamples)
+                    return false;
 
-                int framesRead = framesRequested;
-                int framesOutput;
+                sampleData[0][currentOutputOffset] = left;
+                sampleData[1][currentOutputOffset] = right;
 
-                if (PlaybackSampleRate == vorbisReader.SampleRate)
+                currentOutputOffset++;
+
+                binLoud += left * left;
+                binLoud += right * right;
+
+                if ((currentOutputOffset % samplesPerBin) == 0)
                 {
-                    framesOutput = vorbisReader.ReadSamples(tempBuffer, 0, samplesRequested);
+                    Loudness[LoadedLoudness] = (float)Math.Sqrt(binLoud / (float)(samplesPerBin * 2));
+
+                    // Taking max bin RMS keeps silence from having too much of an impact
+                    SongRMS = Math.Max(SongRMS, Loudness[LoadedLoudness]);
+
+                    LoadedLoudness++;
+
+                    binLoud = 0;
+                }
+
+                return true;
+            }
+
+            const int BlockFrames = 512;
+
+            float[] tempBuffer = new float[BlockFrames * 2];
+            long framesLeft = vorbisReader.TotalSamples;
+
+            if (PlaybackSampleRate == vorbisReader.SampleRate)
+            {
+                while (framesLeft > 0)
+                {
+                    int samplesRead = vorbisReader.ReadSamples(tempBuffer, 0, (int)Math.Min(framesLeft * 2, tempBuffer.Length));
+
+                    // Shouldn't happen, but sanity check
+                    if (samplesRead == 0)
+                        break;
+
+                    framesLeft -= samplesRead / 2;
+
+                    for (int i = 0; i < samplesRead; i += 2)
+                    {
+                        if (!WriteFrame(tempBuffer[i], tempBuffer[i + 1]))
+                            return;
+                    }
+                }
+
+                return;
+            }
+
+            // Another rate: SigDsp's resampler, a channel each, linear phase (every frequency delayed alike) with its
+            // delay trimmed off the start, and the input's end followed by silence until the song's buffer is full
+            using Resampler<float> leftResampler = new();
+            using Resampler<float> rightResampler = new();
+
+            leftResampler.Init(vorbisReader.SampleRate, PlaybackSampleRate, BlockFrames, ResamplerOptions.Default);
+            rightResampler.Init(vorbisReader.SampleRate, PlaybackSampleRate, BlockFrames, ResamplerOptions.Default);
+
+            int skip = (int)Math.Round(leftResampler.GetLatencySamples());
+
+            float[][] input = { new float[BlockFrames], new float[BlockFrames] };
+            float[][] output = { new float[leftResampler.GetMaxOutputSamples(BlockFrames)], new float[leftResampler.GetMaxOutputSamples(BlockFrames)] };
+
+            // Silence after the end: enough to bring the last of the song through the filter
+            long flushLeft = (long)Math.Ceiling((skip + 2) * vorbisReader.SampleRate / PlaybackSampleRate) + BlockFrames;
+
+            while ((framesLeft > 0) || (flushLeft > 0))
+            {
+                int frames;
+
+                if (framesLeft > 0)
+                {
+                    int samplesRead = vorbisReader.ReadSamples(tempBuffer, 0, (int)Math.Min(framesLeft * 2, tempBuffer.Length));
+
+                    // Shouldn't happen, but sanity check: on to the silence
+                    if (samplesRead == 0)
+                    {
+                        framesLeft = 0;
+
+                        continue;
+                    }
+
+                    frames = samplesRead / 2;
+                    framesLeft -= frames;
+
+                    for (int i = 0; i < frames; i++)
+                    {
+                        input[0][i] = tempBuffer[i * 2];
+                        input[1][i] = tempBuffer[(i * 2) + 1];
+                    }
                 }
                 else
                 {
-                    int inBufferOffset;
-                    float[] inBuffer;
+                    frames = (int)Math.Min(flushLeft, BlockFrames);
+                    flushLeft -= frames;
 
-                    framesRead = resampler.ResamplePrepare(framesRequested, 2, out inBuffer, out inBufferOffset);
-
-                    // Shouldn't happen, but sanity check
-                    if (framesRead > framesLeft)
-                        framesRead = (int)framesLeft;
-
-                    int inAvailable = vorbisReader.ReadSamples(inBuffer, inBufferOffset, framesRead * 2) / 2;
-
-                    framesOutput = resampler.ResampleOut(tempBuffer, 0, inAvailable, framesRequested, 2) * 2;
+                    Array.Clear(input[0], 0, frames);
+                    Array.Clear(input[1], 0, frames);
                 }
 
-                // Shouldn't happen, but sanity check
-                if (framesRead == 0)
-                    break;
+                int produced = leftResampler.Process(new ReadOnlySpan<float>(input[0], 0, frames), output[0]);
 
-                framesLeft -= framesRead;
+                rightResampler.Process(new ReadOnlySpan<float>(input[1], 0, frames), output[1]);
 
-                for (int i = 0; i < framesOutput; i += 2)
+                for (int i = 0; i < produced; i++)
                 {
-                    if (currentOutputOffset == totalSamples)
+                    if (skip > 0)
                     {
-                        // We're past the end of our buffer
+                        skip--;
 
-                        break;
+                        continue;
                     }
 
-                    sampleData[0][currentOutputOffset] = tempBuffer[i];
-                    sampleData[1][currentOutputOffset] = tempBuffer[i + 1];
-
-                    currentOutputOffset++;
-
-                    binLoud += tempBuffer[i] * tempBuffer[i];
-                    binLoud += tempBuffer[i + 1] * tempBuffer[i + 1];
-
-                    if ((currentOutputOffset % samplesPerBin) == 0)
-                    {
-                        Loudness[LoadedLoudness] = (float)Math.Sqrt(binLoud / (float)(samplesPerBin * 2));
-
-                        // Taking max bin RMS keeps silence from having too much of an impact
-                        SongRMS = Math.Max(SongRMS, Loudness[LoadedLoudness]);
-
-                        LoadedLoudness++;
-
-                        binLoud = 0;
-                    }
+                    if (!WriteFrame(output[0][i], output[1][i]))
+                        return;
                 }
             }
         }

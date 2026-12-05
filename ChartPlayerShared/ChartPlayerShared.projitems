@@ -34,6 +34,5 @@
     <Compile Include="$(MSBuildThisFileDirectory)TunerInterface.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)VocalDisplay.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)VorbisMixer.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)WdlResampler.cs" />
   </ItemGroup>
 </Project>

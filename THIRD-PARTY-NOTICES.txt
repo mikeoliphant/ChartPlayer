@@ -10,18 +10,6 @@ font, which ChartPlayer renders too) have their own notices, in the other folder
 Kept by hand: when a dependency is added or its version changes, update this file.
 
 ===============================================================================
-Rubber Band Library (RubberBandSharp 0.0.6)
-https://breakfastquay.com/rubberband/
-===============================================================================
-
-Copyright 2007-2024 Particular Programs Ltd.
-
-Licensed under the GNU General Public License, version 2 or (at your option) any later version; used here under version
-3 (see LICENSE). The Windows packages hold it (librubberband.dll); on Linux the system's is used. Its source:
-https://github.com/breakfastquay/rubberband, and the wrapper's (also GPL, version 2 or later):
-https://github.com/mikeoliphant/RubberBandSharp
-
-===============================================================================
 NVorbis 0.9.1
 https://github.com/NVorbis/NVorbis
 ===============================================================================

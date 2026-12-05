@@ -21,8 +21,6 @@ The plugin needs .NET 10 installed (the .NET Desktop Runtime on Windows, the .NE
 
 https://dotnet.microsoft.com/en-us/download/dotnet/10.0
 
-On Linux, speed and pitch shifting need Rubber Band (librubberband2) installed.
-
 If you are still having trouble getting the plugin to work, please check out troubleshooting instructions here:
 
 https://github.com/mikeoliphant/ChartPlayer/blob/master/Troubleshooting.md

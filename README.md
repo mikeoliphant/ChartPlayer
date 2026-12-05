@@ -47,8 +47,6 @@ Unpack the .tar.gz file (`tar -xzf ChartPlayer-<version>-linux-x64.tar.gz`):
 * **ChartPlayer**: the application. Run ChartPlayer from that folder. It plays through JACK or ALSA.
 * **clap** and **vst3**: the plugin. Copy the **ChartPlayerPlugin** folder to ~/.clap, or **ChartPlayerPlugin.vst3** to ~/.vst3. The plugin needs the [.NET 10 Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) installed.
 
-On Linux, speed and pitch shifting need Rubber Band (librubberband2) installed.
-
 # Where to get songs
 
 ChartPlayer plays songs in the [OpenSongChart](https://github.com/mikeoliphant/OpenSongChart) format. There is a [ChartConverter tool for converting songs from other formats](https://github.com/mikeoliphant/ChartConverter).
