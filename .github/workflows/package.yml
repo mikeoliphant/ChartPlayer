@@ -77,7 +77,11 @@ jobs:
         cmake -S Dependencies/SigDsp -B Dependencies/SigDsp/build -DCMAKE_BUILD_TYPE=Release
         cmake --build Dependencies/SigDsp/build --config Release --parallel
 
-        ls Dependencies/SigDsp/build/bin/Release/sigdsp-capi*.dll Dependencies/SigDsp/build/bin/libsigdsp-capi*.so 2>/dev/null | grep .           || { echo "no SigDsp native libraries"; exit 1; }
+        # One of the two patterns never matches (Windows or Linux), so don't let ls's exit code (with pipefail) decide
+        shopt -s nullglob
+        libs=(Dependencies/SigDsp/build/bin/Release/sigdsp-capi*.dll Dependencies/SigDsp/build/bin/libsigdsp-capi*.so)
+        (( ${#libs[@]} )) || { echo "no SigDsp native libraries"; exit 1; }
+        printf '%s\n' "${libs[@]}"
 
     - name: Install Inno Setup
       if: runner.os == 'Windows'
