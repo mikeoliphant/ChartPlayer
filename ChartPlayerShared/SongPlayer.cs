@@ -58,6 +58,10 @@ namespace ChartPlayer
         Thread decodeThread = null;
         float[][] sampleData = new float[2][];
         ESongTuningMode songTuningMode = ESongTuningMode.A440;
+
+        // The song's offset from A440, corrected when it's decoded (resampled to play that much lower, so also that much
+        // longer: the song's seconds stay proportional to the buffer). Part of TuningOffsetSemitones, so not shifted live.
+        double resampleCents = 0;
         float linearGain = 1.0f;
         const float SmoothEpsilon = .0001f;
 
@@ -89,7 +93,8 @@ namespace ChartPlayer
 
         void UpdatePitchShift()
         {
-            double semitones = PitchShiftSemitones - TuningOffsetSemitones;
+            // Rounded, so a tuning offset that is all A440 correction leaves exactly 0 (and the song isn't stretched)
+            double semitones = Math.Round(PitchShiftSemitones - TuningOffsetSemitones + (resampleCents / 100.0), 6);
 
             // 0 too for no shift (transposed back to 0, or None)
             shiftSemitones = (SongTuningMode != ESongTuningMode.None) ? (float)semitones : 0;
@@ -177,6 +182,9 @@ namespace ChartPlayer
 
             TuningOffsetSemitones = GetTuningOffsetSemitones(SongTuningMode);
 
+            // Where GetTuningOffsetSemitones counts the A440 offset
+            resampleCents = ((SongTuningMode != ESongTuningMode.None) && (part.InstrumentType != ESongInstrumentType.Drums)) ? song.A440CentsOffset : 0;
+
             SongInstrumentPart vocalPart = song.InstrumentParts.Where(p => (p.InstrumentType == ESongInstrumentType.Vocals)).Where(p => p.ArrangementName == part.ArrangementName).FirstOrDefault();
 
             if (vocalPart != null)
@@ -220,7 +228,7 @@ namespace ChartPlayer
 
             UpdatePitchShift();
 
-            totalSamples = (long)Math.Ceiling(PlaybackSampleRate * SongLengthSeconds);
+            totalSamples = (long)Math.Ceiling(PlaybackSampleRate * SongLengthSeconds / GetResampleRatio());
 
             sampleData[0] = new float[totalSamples];
             sampleData[1] = new float[totalSamples];
@@ -228,6 +236,12 @@ namespace ChartPlayer
             decodeThread = new Thread(new ThreadStart(RunDecode));
             decodeThread.Priority = ThreadPriority.BelowNormal;
             decodeThread.Start();
+        }
+
+        /// <summary>The pitch ratio the decode applies (below 1 for a song tuned sharp of A440); its length grows by 1 / this.</summary>
+        double GetResampleRatio()
+        {
+            return Math.Pow(2, -resampleCents / 1200.0);
         }
 
         public void SeekTime(float secs)
@@ -357,7 +371,10 @@ namespace ChartPlayer
             float[] tempBuffer = new float[BlockFrames * 2];
             long framesLeft = vorbisReader.TotalSamples;
 
-            if (PlaybackSampleRate == vorbisReader.SampleRate)
+            // The song's rate as the resampler takes it: a sharp song read as a slower one plays at A440
+            double sourceRate = vorbisReader.SampleRate * GetResampleRatio();
+
+            if (PlaybackSampleRate == sourceRate)
             {
                 while (framesLeft > 0)
                 {
@@ -379,13 +396,14 @@ namespace ChartPlayer
                 return;
             }
 
-            // Another rate: SigDsp's resampler, a channel each, linear phase (every frequency delayed alike) with its
-            // delay trimmed off the start, and the input's end followed by silence until the song's buffer is full
+            // Another rate, or an A440 correction: SigDsp's resampler, a channel each, linear phase (every frequency
+            // delayed alike) with its delay trimmed off the start, and the input's end followed by silence until the
+            // song's buffer is full
             using Resampler<float> leftResampler = new();
             using Resampler<float> rightResampler = new();
 
-            leftResampler.Init(vorbisReader.SampleRate, PlaybackSampleRate, BlockFrames, ResamplerOptions.Default);
-            rightResampler.Init(vorbisReader.SampleRate, PlaybackSampleRate, BlockFrames, ResamplerOptions.Default);
+            leftResampler.Init(sourceRate, PlaybackSampleRate, BlockFrames, ResamplerOptions.Default);
+            rightResampler.Init(sourceRate, PlaybackSampleRate, BlockFrames, ResamplerOptions.Default);
 
             int skip = (int)Math.Round(leftResampler.GetLatencySamples());
 
@@ -393,7 +411,7 @@ namespace ChartPlayer
             float[][] output = { new float[leftResampler.GetMaxOutputSamples(BlockFrames)], new float[leftResampler.GetMaxOutputSamples(BlockFrames)] };
 
             // Silence after the end: enough to bring the last of the song through the filter
-            long flushLeft = (long)Math.Ceiling((skip + 2) * vorbisReader.SampleRate / PlaybackSampleRate) + BlockFrames;
+            long flushLeft = (long)Math.Ceiling((skip + 2) * sourceRate / PlaybackSampleRate) + BlockFrames;
 
             while ((framesLeft > 0) || (flushLeft > 0))
             {
