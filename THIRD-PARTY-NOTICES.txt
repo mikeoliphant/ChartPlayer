@@ -4,7 +4,7 @@ ChartPlayer is licensed under the GNU General Public License v3 (see LICENSE). I
 https://github.com/mikeoliphant/ChartPlayer.
 
 This file covers the third-party software ChartPlayer itself brings in. AudioPlugSharp, AudioIOSharp, JackSharpCore,
-SigDsp (with the code it carries from TONE3000 and pffft) and UILayout (with MonoGame, SDL, OpenAL Soft, and the Inter
+AudioDsp (with the code it carries from TONE3000 and pffft) and UILayout (with MonoGame, SDL, OpenAL Soft, and the Inter
 font, which ChartPlayer renders too) have their own notices, in the other folders in licenses/.
 
 Kept by hand: when a dependency is added or its version changes, update this file.

@@ -1,5 +1,5 @@
 ﻿using AudioPlugSharp;
-using SigDsp;
+using AudioDsp;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

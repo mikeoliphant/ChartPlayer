@@ -3,7 +3,7 @@ using System.IO;
 using AudioPlugSharp;
 using AudioPlugSharpUILayout;
 using UILayout;
-using SigDsp;
+using AudioDsp;
 
 namespace ChartPlayer
 {

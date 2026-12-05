@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
-using SigDsp;
+using AudioDsp;
 using SongFormat;
 
 namespace ChartPlayer
@@ -65,7 +65,7 @@ namespace ChartPlayer
         float linearGain = 1.0f;
         const float SmoothEpsilon = .0001f;
 
-        // Speed and pitch: SigDsp's stretcher, playing the decoded song. The UI thread sets what it should play at; the
+        // Speed and pitch: AudioDsp's stretcher, playing the decoded song. The UI thread sets what it should play at; the
         // audio thread hands it to the stretcher at the start of a block (it isn't safe to change mid-block).
         TimeStretcher<float> stretcher = null;
         volatile float shiftSemitones = 0;
@@ -396,7 +396,7 @@ namespace ChartPlayer
                 return;
             }
 
-            // Another rate, or an A440 correction: SigDsp's resampler, a channel each, linear phase (every frequency
+            // Another rate, or an A440 correction: AudioDsp's resampler, a channel each, linear phase (every frequency
             // delayed alike) with its delay trimmed off the start, and the input's end followed by silence until the
             // song's buffer is full
             using Resampler<float> leftResampler = new();

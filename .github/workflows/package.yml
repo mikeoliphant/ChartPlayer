@@ -70,17 +70,17 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y libfreetype6
 
-    # SigDsp's native libraries (its C API, a baseline build and an AVX2 one), which its C# project, built with the
-    # plugin and the application, copies next to SigDsp.dll. Until SigDsp has NuGet packages.
-    - name: SigDsp
+    # AudioDsp's native libraries (its C API, a baseline build and an AVX2 one), which its C# project, built with the
+    # plugin and the application, copies next to AudioDsp.dll. Until AudioDsp has NuGet packages.
+    - name: AudioDsp
       run: |
-        cmake -S Dependencies/SigDsp -B Dependencies/SigDsp/build -DCMAKE_BUILD_TYPE=Release
-        cmake --build Dependencies/SigDsp/build --config Release --parallel
+        cmake -S Dependencies/AudioDsp -B Dependencies/AudioDsp/build -DCMAKE_BUILD_TYPE=Release
+        cmake --build Dependencies/AudioDsp/build --config Release --parallel
 
         # One of the two patterns never matches (Windows or Linux), so don't let ls's exit code (with pipefail) decide
         shopt -s nullglob
-        libs=(Dependencies/SigDsp/build/bin/Release/sigdsp-capi*.dll Dependencies/SigDsp/build/bin/libsigdsp-capi*.so)
-        (( ${#libs[@]} )) || { echo "no SigDsp native libraries"; exit 1; }
+        libs=(Dependencies/AudioDsp/build/bin/Release/audiodsp-capi*.dll Dependencies/AudioDsp/build/bin/libaudiodsp-capi*.so)
+        (( ${#libs[@]} )) || { echo "no AudioDsp native libraries"; exit 1; }
         printf '%s\n' "${libs[@]}"
 
     - name: Install Inno Setup
@@ -127,7 +127,7 @@ jobs:
         cp Packaging/README.txt stage/
 
     # The licenses: ChartPlayer's and its third-party notices, those of the NuGet packages with their own (a new one is
-    # added here), SigDsp's and the .NET runtime's (the application is self-contained)
+    # added here), AudioDsp's and the .NET runtime's (the application is self-contained)
     - name: Licenses
       run: |
         mkdir -p stage/licenses/ChartPlayer
@@ -147,9 +147,9 @@ jobs:
         package_notices audioiosharp AudioIOSharp LICENSE THIRD-PARTY-NOTICES.txt
         package_notices jacksharpcore JackSharpCore LICENSE
 
-        # SigDsp, from its submodule
-        mkdir -p stage/licenses/SigDsp
-        cp Dependencies/SigDsp/LICENSE Dependencies/SigDsp/THIRD-PARTY-NOTICES.txt stage/licenses/SigDsp/
+        # AudioDsp, from its submodule
+        mkdir -p stage/licenses/AudioDsp
+        cp Dependencies/AudioDsp/LICENSE Dependencies/AudioDsp/THIRD-PARTY-NOTICES.txt stage/licenses/AudioDsp/
 
         # The runtime pack the publish used: .NET 10's newest
         runtime=$(ls -d ~/.nuget/packages/microsoft.netcore.app.runtime.$RID/10.*/ | sort -V | tail -1)
