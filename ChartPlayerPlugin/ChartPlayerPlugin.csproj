@@ -29,7 +29,9 @@
 		<PackageReference Include="UILayout.ImageSheetProcessor" Version="$(UILayoutVersion)" PrivateAssets="all" />
 	</ItemGroup>
 	<ItemGroup>
-		<ProjectReference Include="..\Dependencies\PitchDetect\PitchDetect\PitchDetect.csproj" />
+		<!-- SigDsp (submodule): pitch detection, the spectrum and the input level. Its native libraries come from its CMake
+		     build, Dependencies/SigDsp/build (CI builds it first; locally, see the README). -->
+		<ProjectReference Include="..\Dependencies\SigDsp\CSharp\SigDsp\SigDsp.csproj" />
 	</ItemGroup>
 
 	<!--

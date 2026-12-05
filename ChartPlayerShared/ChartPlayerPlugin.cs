@@ -3,7 +3,7 @@ using System.IO;
 using AudioPlugSharp;
 using AudioPlugSharpUILayout;
 using UILayout;
-using PitchDetect;
+using SigDsp;
 
 namespace ChartPlayer
 {
@@ -25,7 +25,8 @@ namespace ChartPlayer
         FloatAudioIOPort stereoInput;
         FloatAudioIOPort stereoOutput;
         AudioPluginParameter pedalParameter;
-        EnvelopeFollower levelEnv;
+        // The input level: its power (x squared), rising at once, falling over 100 ms
+        readonly EnvelopeFollower<float> levelEnv = new();
 
         public ChartPlayerPlugin()
         {
@@ -161,7 +162,9 @@ namespace ChartPlayer
             }
 
             SampleHistory.SetSize((int)Host.SampleRate);
-            levelEnv = new EnvelopeFollower(0, 100, (int)Host.SampleRate);
+
+            levelEnv.Init(Host.SampleRate, 0, 100, EnvelopeDetection.Squared);
+            levelEnv.Reset();
         }
 
         public void SetHiHatPedalController(uint controller)
@@ -214,12 +217,7 @@ namespace ChartPlayer
             int currentSample = 0;
             int nextSample = 0;
 
-            for (int i = 0; i < input.Length; i++)
-            {
-                float val = input[i];
-
-                CurrentInputLevel = levelEnv.Advance(val * val);
-            }
+            CurrentInputLevel = levelEnv.Process(input);
 
             SampleHistory.CopyFrom(input);
 

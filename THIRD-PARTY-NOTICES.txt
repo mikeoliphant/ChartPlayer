@@ -3,9 +3,9 @@ ChartPlayer third-party notices
 ChartPlayer is licensed under the GNU General Public License v3 (see LICENSE). Its source is at
 https://github.com/mikeoliphant/ChartPlayer.
 
-This file covers the third-party software ChartPlayer itself brings in. AudioPlugSharp, AudioIOSharp, JackSharpCore and
-UILayout (with MonoGame, SDL, OpenAL Soft, and the Inter font, which ChartPlayer renders too) have their own notices, in
-the other folders in licenses/.
+This file covers the third-party software ChartPlayer itself brings in. AudioPlugSharp, AudioIOSharp, JackSharpCore,
+SigDsp (with the code it carries from TONE3000 and pffft) and UILayout (with MonoGame, SDL, OpenAL Soft, and the Inter
+font, which ChartPlayer renders too) have their own notices, in the other folders in licenses/.
 
 Kept by hand: when a dependency is added or its version changes, update this file.
 
@@ -46,45 +46,3 @@ Conditions and Limitations
 (C) If you distribute any portion of the software, you must retain all copyright, patent, trademark, and attribution notices that are present in the software.
 (D) If you distribute any portion of the software in source code form, you may do so only under this license by including a complete copy of this license with your distribution. If you distribute any portion of the software in compiled or object code form, you may only do so under a license that complies with this license.
 (E) The software is licensed "as-is." You bear the risk of using it. The contributors give no express warranties, guarantees, or conditions. You may have additional consumer rights under your local laws which this license cannot change. To the extent permitted under your local laws, the contributors exclude the implied warranties of merchantability, fitness for a particular purpose and non-infringement.
-
-===============================================================================
-FftFlat 1.0.1 (with PitchDetect)
-https://github.com/sinshu/fftflat
-===============================================================================
-
-# General Purpose FFT (Fast Fourier/Cosine/Sine Transform) Package
-
-Copyright(C) 1996-2001 Takuya OOURA
-
-You may use, copy, modify and distribute this code for any purpose
-(include commercial use) and without fee.
-Please refer to this package when you modify this code.
-
-The original code is available here:
-https://www.kurims.kyoto-u.ac.jp/~ooura/fft.html
-
-FftFlat modifies and utilizes fftsg.c from Ooura's FFT package.
-
-# FftFlat
-
-MIT License
-
-Copyright (C) 2023 Nobuaki Tanaka
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.

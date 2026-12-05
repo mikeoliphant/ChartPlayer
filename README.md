@@ -59,7 +59,14 @@ Make sure you clone this github repo recursively:
 git clone --recurse-submodules https://github.com/mikeoliphant/ChartPlayer
 ```
 
-Building should be straightforward using Visual Studio, or `dotnet build ChartPlayer.sln`. AudioPlugSharp and UILayout come from NuGet.
+First build the native libraries of [SigDsp](https://github.com/mikeoliphant/SigDsp) (pitch detection and other DSP), a submodule, with CMake and a C++20 compiler (Visual Studio 2022, or GCC 11 or newer):
+
+```bash
+cmake -S Dependencies/SigDsp -B Dependencies/SigDsp/build -DCMAKE_BUILD_TYPE=Release
+cmake --build Dependencies/SigDsp/build --config Release --parallel
+```
+
+Then building should be straightforward using Visual Studio, or `dotnet build ChartPlayer.sln`. AudioPlugSharp and UILayout come from NuGet.
 
 Each build of ChartPlayerPlugin puts the plugin's CLAP and VST3 bundles in its output folder, in **clap** and **vst3**.
 

@@ -1,7 +1,6 @@
 [submodule "Dependencies/OpenSongChart"]
 	path = Dependencies/OpenSongChart
 	url = https://github.com/mikeoliphant/OpenSongChart
-
 [submodule "Dependencies/SigDsp"]
 	path = Dependencies/SigDsp
 	url = https://github.com/mikeoliphant/SigDsp

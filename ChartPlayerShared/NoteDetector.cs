@@ -1,5 +1,5 @@
 ﻿using AudioPlugSharp;
-using PitchDetect;
+using SigDsp;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -16,8 +16,17 @@ namespace ChartPlayer
         const int SpecFFTSize = 8192;
         const int CorrFFTSize = 4096;
 
-        PitchDetector pitchDetector;
-        PitchDetector spectrumDetector;
+        // Candidate pitches: at least this much correlation (the sum of x[n] * x[n + period]), which also keeps quiet
+        // input and noise out
+        const float MinCorrelation = 0.5f;
+        const double MinPitchFrequency = 30;
+
+        // The spectrum's peak needs this much for a note to count. 1.35 matches the threshold of 1 on PitchDetect's
+        // spectrum, which averaged |Re + Im| and came out about 1.35 times lower than the true magnitude.
+        const float MinSpectrumPeak = 1.35f;
+
+        PitchDetector<float> pitchDetector;
+        MagnitudeSpectrum<float> spectrumDetector;
         float[] fftData;
         float[] spectrum;
         int msPerPass = 50;
@@ -27,16 +36,19 @@ namespace ChartPlayer
         float validPitchRatio = MathF.Pow(2, 0.5f / 12.0f); // half a semitone
         int[] topX = new int[6];
         int numPeaks;
-        (float Freq, float Corr)[] peaks = new (float Freq, float Corr)[16];
+        PitchPeak<float>[] peaks = new PitchPeak<float>[16];
         SampleHistory<float>.SampleProcessDelegate copyDelegate;
 
         public NoteDetector(int sampleRate)
         {
-            pitchDetector = new(sampleRate, CorrFFTSize, zeroPad: true);
-            spectrumDetector = new(sampleRate, SpecFFTSize, zeroPad: false);
+            pitchDetector = new();
+            pitchDetector.Init(sampleRate, CorrFFTSize);
+
+            spectrumDetector = new();
+            spectrumDetector.Init(SpecFFTSize, SpectrumWindow.Hann);
 
             fftData = new float[Math.Max(SpecFFTSize, CorrFFTSize)];
-            spectrum = new float[SpecFFTSize / 2];
+            spectrum = new float[spectrumDetector.NumBins];
 
             copyDelegate = CopyAudio;
         }
@@ -57,6 +69,10 @@ namespace ChartPlayer
                     Thread.Sleep(msPerPass - (int)elapsedMS);
                 }
             }
+
+            // This thread is the only one that uses them
+            pitchDetector.Dispose();
+            spectrumDetector.Dispose();
         }
 
         public void Stop()
@@ -87,7 +103,11 @@ namespace ChartPlayer
 
             float newPitch = 0;
 
-            numPeaks = pitchDetector.GetPitchPeaks(new ReadOnlySpan<float>(fftData, offset, CorrFFTSize), peaks);
+            numPeaks = pitchDetector.DetectPeaks(new ReadOnlySpan<float>(fftData, offset, CorrFFTSize), peaks, MinCorrelation,
+                MinPitchFrequency);
+
+            // Unused entries are zero: the checks below go over the whole array
+            Array.Clear(peaks, numPeaks, peaks.Length - numPeaks);
 
             if (numPeaks > 0)
             {
@@ -95,9 +115,9 @@ namespace ChartPlayer
                 {
                     for (int i = 0; i < numPeaks; i++)
                     {
-                        if (Math.Abs(NoteUtil.GetSemitoneDifference(CurrentPitch, peaks[i].Freq)) < 0.5)
+                        if (Math.Abs(NoteUtil.GetSemitoneDifference(CurrentPitch, peaks[i].Frequency)) < 0.5)
                         {
-                            newPitch = peaks[i].Freq;
+                            newPitch = peaks[i].Frequency;
 
                             break;
                         }
@@ -106,9 +126,9 @@ namespace ChartPlayer
 
                 if (newPitch == 0)
                 {
-                    float maxPeak = peaks.Select(p => p.Corr).Max();
+                    float maxPeak = peaks.Select(p => p.Correlation).Max();
 
-                    newPitch = peaks.Where(p => p.Corr > (maxPeak * 0.25f)).FirstOrDefault().Freq;
+                    newPitch = peaks.Where(p => p.Correlation > (maxPeak * 0.25f)).FirstOrDefault().Frequency;
                 }
             }
 
@@ -116,12 +136,14 @@ namespace ChartPlayer
 
             offset = fftData.Length - SpecFFTSize;
 
-            spectrumDetector.GetSpectrum(new ReadOnlySpan<float>(fftData, offset, SpecFFTSize), spectrum);
+            spectrumDetector.Compute(new ReadOnlySpan<float>(fftData, offset, SpecFFTSize), spectrum);
         }
 
+        // A frequency's peak is at its nearest bin (or the next one, within 0.4 of a bin)
         bool IsPeak(double bin)
         {
-            return topX.Contains((int)bin) || topX.Contains((int)(bin - 0.4)) || topX.Contains((int)(bin + 0.4));
+            return topX.Contains((int)Math.Round(bin)) || topX.Contains((int)Math.Round(bin - 0.4)) ||
+                topX.Contains((int)Math.Round(bin + 0.4));
         }
 
         bool IsCloseEnough(float pitch, float desiredPitch)
@@ -141,15 +163,15 @@ namespace ChartPlayer
 
             foreach (var peak in peaks)
             {
-                if ((peak.Freq > minFrequency) && (peak.Freq < maxFrequency))
+                if ((peak.Frequency > minFrequency) && (peak.Frequency < maxFrequency))
                     return true;
 
                 // Allow octave down
-                if (((peak.Freq / 2) > minFrequency) && ((peak.Freq / 2) < maxFrequency))
+                if (((peak.Frequency / 2) > minFrequency) && ((peak.Frequency / 2) < maxFrequency))
                     return true;
 
                 // Allow octave up
-                if (((peak.Freq * 2) > minFrequency) && ((peak.Freq * 2) < maxFrequency))
+                if (((peak.Frequency * 2) > minFrequency) && ((peak.Frequency * 2) < maxFrequency))
                     return true;
             }
 
@@ -160,7 +182,7 @@ namespace ChartPlayer
         {
             if (frequency == 0)
             {
-                return (spectrum.Max() > 1);
+                return (spectrum.Max() > MinSpectrumPeak);
             }
 
             return NoteDetect(frequency / validPitchRatio, frequency * validPitchRatio);
@@ -170,7 +192,7 @@ namespace ChartPlayer
         {
             double max = spectrum.Max();
 
-            if (max < 1)
+            if (max < MinSpectrumPeak)
                 return false;
 
             double min = max * 0.1;

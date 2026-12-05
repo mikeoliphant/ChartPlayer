@@ -9,8 +9,6 @@ Project("{D954291E-2A0B-460D-934E-DC6B0785DB48}") = "ChartPlayerShared", "ChartP
 EndProject
 Project("{D954291E-2A0B-460D-934E-DC6B0785DB48}") = "SongFormat", "Dependencies\OpenSongChart\SongFormat\SongFormat.shproj", "{595D9376-81D5-4163-9045-BD1D72A45B16}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PitchDetect", "Dependencies\PitchDetect\PitchDetect\PitchDetect.csproj", "{1A14997D-3FE4-87FE-598D-128E116CD8AD}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ChartPlayerImages", "ChartPlayerImages\ChartPlayerImages.csproj", "{2F58F5FB-518F-51D1-F119-20F89CF0EA27}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ChartPlayer", "ChartPlayer\ChartPlayer.csproj", "{80208698-89E4-44D5-A0F0-308F8665B7E6}"
@@ -48,24 +46,6 @@ Global
 		{D2D7B37A-FA58-4292-B4DE-2F24EFF36B60}.Release|x64.Build.0 = Release|Any CPU
 		{D2D7B37A-FA58-4292-B4DE-2F24EFF36B60}.Release|x86.ActiveCfg = Release|Any CPU
 		{D2D7B37A-FA58-4292-B4DE-2F24EFF36B60}.Release|x86.Build.0 = Release|Any CPU
-		{1A14997D-3FE4-87FE-598D-128E116CD8AD}.Debug Build CLI|Any CPU.ActiveCfg = Debug|Any CPU
-		{1A14997D-3FE4-87FE-598D-128E116CD8AD}.Debug Build CLI|Any CPU.Build.0 = Debug|Any CPU
-		{1A14997D-3FE4-87FE-598D-128E116CD8AD}.Debug Build CLI|x64.ActiveCfg = Debug|Any CPU
-		{1A14997D-3FE4-87FE-598D-128E116CD8AD}.Debug Build CLI|x64.Build.0 = Debug|Any CPU
-		{1A14997D-3FE4-87FE-598D-128E116CD8AD}.Debug Build CLI|x86.ActiveCfg = Debug|Any CPU
-		{1A14997D-3FE4-87FE-598D-128E116CD8AD}.Debug Build CLI|x86.Build.0 = Debug|Any CPU
-		{1A14997D-3FE4-87FE-598D-128E116CD8AD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{1A14997D-3FE4-87FE-598D-128E116CD8AD}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{1A14997D-3FE4-87FE-598D-128E116CD8AD}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{1A14997D-3FE4-87FE-598D-128E116CD8AD}.Debug|x64.Build.0 = Debug|Any CPU
-		{1A14997D-3FE4-87FE-598D-128E116CD8AD}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{1A14997D-3FE4-87FE-598D-128E116CD8AD}.Debug|x86.Build.0 = Debug|Any CPU
-		{1A14997D-3FE4-87FE-598D-128E116CD8AD}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{1A14997D-3FE4-87FE-598D-128E116CD8AD}.Release|Any CPU.Build.0 = Release|Any CPU
-		{1A14997D-3FE4-87FE-598D-128E116CD8AD}.Release|x64.ActiveCfg = Release|Any CPU
-		{1A14997D-3FE4-87FE-598D-128E116CD8AD}.Release|x64.Build.0 = Release|Any CPU
-		{1A14997D-3FE4-87FE-598D-128E116CD8AD}.Release|x86.ActiveCfg = Release|Any CPU
-		{1A14997D-3FE4-87FE-598D-128E116CD8AD}.Release|x86.Build.0 = Release|Any CPU
 		{2F58F5FB-518F-51D1-F119-20F89CF0EA27}.Debug Build CLI|Any CPU.ActiveCfg = Debug|Any CPU
 		{2F58F5FB-518F-51D1-F119-20F89CF0EA27}.Debug Build CLI|Any CPU.Build.0 = Debug|Any CPU
 		{2F58F5FB-518F-51D1-F119-20F89CF0EA27}.Debug Build CLI|x64.ActiveCfg = Debug|Any CPU
@@ -108,7 +88,6 @@ Global
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{595D9376-81D5-4163-9045-BD1D72A45B16} = {609F40C5-C560-40E6-76C7-691311A42DF0}
-		{1A14997D-3FE4-87FE-598D-128E116CD8AD} = {609F40C5-C560-40E6-76C7-691311A42DF0}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {AD240CF6-8533-4CAC-BEB9-3C93FFD34FF7}
