@@ -4,3 +4,6 @@
 [submodule "Dependencies/AudioDsp"]
 	path = Dependencies/AudioDsp
 	url = https://github.com/mikeoliphant/AudioDsp
+[submodule "Dependencies/AudioDecode"]
+	path = Dependencies/AudioDecode
+	url = https://github.com/mikeoliphant/AudioDecode
