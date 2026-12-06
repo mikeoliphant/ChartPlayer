@@ -1,102 +1,129 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Enumeration;
 using System.Linq;
-using System.Text;
-using System.Text.RegularExpressions;
-using NVorbis;
+using AudioDecode;
 
 namespace ChartPlayer
 {
-    public class VorbisMixer
+    // A song's audio, as stereo: one file, or every .ogg in a folder (the stems) except the excluded ones, mixed. Holds
+    // the files open until disposed.
+    public class AudioFileMixer : IDisposable
     {
         public TimeSpan TotalTime { get; private set; }
         public long TotalSamples { get; private set; }
-        public int SampleRate { get { return readers[0].SampleRate; } }
+        public int SampleRate { get; private set; }
 
-        List<VorbisReader> readers = new List<VorbisReader>();
+        List<AudioDecoder> decoders = new List<AudioDecoder>();
         float[] mixBuf = new float[0];
 
-        public VorbisMixer(string oggPath, params string[] excludePatterns)
+        public AudioFileMixer(string oggPath, params string[] excludePatterns)
         {
-            if (oggPath.EndsWith(".ogg", StringComparison.InvariantCultureIgnoreCase))
+            try
             {
-                readers.Add(new VorbisReader(oggPath));
-            }
-            else
-            {
-                foreach (string ogg in Directory.GetFiles(oggPath, "*.ogg"))
+                if (oggPath.EndsWith(".ogg", StringComparison.InvariantCultureIgnoreCase))
                 {
-                    bool exclude = false;
-
-                    foreach (string excludePattern in excludePatterns)
-                    {
-                        if ((!String.IsNullOrEmpty(excludePattern)) && Regex.IsMatch(Path.GetFileName(ogg), excludePattern, RegexOptions.IgnoreCase))
-                        {
-                            exclude = true;
-
-                            break;
-                        }
-                    }
-
-                    if (exclude)
-                        continue;
-
-                    readers.Add(new VorbisReader(ogg));
-                }
-            }
-
-            TotalTime = readers.Max(r => r.TotalTime);
-            TotalSamples = readers.Max(r => r.TotalSamples);
-        }
-
-        public int ReadSamples(float[] buffer, int offset, int count)
-        {
-            if ((readers.Count == 1) && (readers[0].Channels == 2))
-            {
-                return readers[0].ReadSamples(buffer, offset, count);
-            }
-
-            int read = 0;
-
-            if (mixBuf.Length < count)
-                Array.Resize(ref mixBuf, count);
-
-            Array.Clear(buffer, offset, count);
-
-            foreach (var reader in readers)
-            {
-                int toRead = count;
-
-                if (reader.Channels == 1)
-                    toRead /= 2;
-
-                int toMix = reader.ReadSamples(mixBuf, 0, toRead);
-
-                if (reader.Channels == 1)
-                {
-                    int pos = offset;
-
-                    for (int i = 0; i < toMix; i++)
-                    {
-                        buffer[pos++] += mixBuf[i] * 0.6f;
-                        buffer[pos++] += mixBuf[i] * 0.6f;
-                    }
-
-                    read = toMix * 2;
+                    decoders.Add(new AudioDecoder(oggPath));
                 }
                 else
                 {
+                    foreach (string ogg in Directory.GetFiles(oggPath, "*.ogg"))
+                    {
+                        bool exclude = false;
+
+                        // File name wildcards ("drums*.ogg"), as ChartConverter writes stems for Directory.GetFiles
+                        foreach (string excludePattern in excludePatterns)
+                        {
+                            if ((!String.IsNullOrEmpty(excludePattern)) && FileSystemName.MatchesSimpleExpression(excludePattern, Path.GetFileName(ogg), ignoreCase: true))
+                            {
+                                exclude = true;
+
+                                break;
+                            }
+                        }
+
+                        if (exclude)
+                            continue;
+
+                        decoders.Add(new AudioDecoder(ogg));
+                    }
+                }
+
+                if (decoders.Count == 0)
+                    throw new InvalidOperationException("Song has no audio file");
+
+                SampleRate = decoders[0].SampleRate;
+
+                if (decoders.Any(d => d.SampleRate != SampleRate))
+                    throw new InvalidOperationException("Song's audio files have different sample rates");
+
+                TotalSamples = decoders.Max(d => d.NumFrames);
+                TotalTime = TimeSpan.FromSeconds((double)TotalSamples / SampleRate);
+            }
+            catch
+            {
+                Dispose();
+
+                throw;
+            }
+        }
+
+        // Reads interleaved stereo: count is in samples (two per frame). Returns the samples read, fewer only at the end.
+        public int ReadSamples(float[] buffer, int offset, int count)
+        {
+            int frames = count / 2;
+
+            // One stereo file: as it is
+            if ((decoders.Count == 1) && (decoders[0].Channels == 2))
+                return decoders[0].Read(buffer.AsSpan(offset, frames * 2)) * 2;
+
+            Array.Clear(buffer, offset, frames * 2);
+
+            int read = 0;
+
+            foreach (var decoder in decoders)
+            {
+                int channels = decoder.Channels;
+
+                if (mixBuf.Length < (frames * channels))
+                    Array.Resize(ref mixBuf, frames * channels);
+
+                int toMix = decoder.Read(mixBuf.AsSpan(0, frames * channels));
+
+                // The longest file sets the length: one that has ended adds silence
+                read = Math.Max(read, toMix);
+
+                int pos = offset;
+
+                if (channels == 1)
+                {
                     for (int i = 0; i < toMix; i++)
                     {
-                        buffer[i + offset] += mixBuf[i] * 0.6f;
+                        buffer[pos++] += mixBuf[i] * 0.6f;
+                        buffer[pos++] += mixBuf[i] * 0.6f;
                     }
-
-                    read = toMix;
+                }
+                else
+                {
+                    // Stereo (more channels: the first two)
+                    for (int i = 0; i < toMix; i++)
+                    {
+                        buffer[pos++] += mixBuf[i * channels] * 0.6f;
+                        buffer[pos++] += mixBuf[(i * channels) + 1] * 0.6f;
+                    }
                 }
             }
 
-            return read;
+            return read * 2;
+        }
+
+        public void Dispose()
+        {
+            foreach (var decoder in decoders)
+                decoder.Dispose();
+
+            decoders.Clear();
         }
     }
 }

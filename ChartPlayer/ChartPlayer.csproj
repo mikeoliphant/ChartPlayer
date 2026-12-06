@@ -9,17 +9,11 @@
 		<ApplicationIcon>Icon.ico</ApplicationIcon>
 		<!-- Every method compiled once, fully optimized: tiering can cause dropouts at small buffer sizes -->
 		<TieredCompilation>false</TieredCompilation>
-		<!-- As in ChartPlayerPlugin: NVorbis 0.9.1 although MonoGame DesktopGL asks for 0.10.4 -->
-		<NoWarn>$(NoWarn);NU1605</NoWarn>
 	</PropertyGroup>
 	<ItemGroup>
 		<!-- Its package also brings AppPublish.targets: a publish puts only the executable in the publish folder,
 		     everything else in lib -->
 		<PackageReference Include="AudioPlugSharpStandalone" Version="$(AudioPlugSharpVersion)" />
 		<ProjectReference Include="..\ChartPlayerPlugin\ChartPlayerPlugin.csproj" />
-	</ItemGroup>
-	<ItemGroup>
-		<!-- Direct, so it wins over MonoGame's 0.10.4 (the plugin's own pin doesn't carry over to a referencing project) -->
-		<PackageReference Include="NVorbis" Version="0.9.1" />
 	</ItemGroup>
 </Project>

@@ -83,6 +83,19 @@ jobs:
         (( ${#libs[@]} )) || { echo "no AudioDsp native libraries"; exit 1; }
         printf '%s\n' "${libs[@]}"
 
+    # AudioDecode's native library (its C API), which its C# project copies next to AudioDecode.dll, as AudioDsp's does.
+    # Until AudioDecode has NuGet packages.
+    - name: AudioDecode
+      run: |
+        cmake -S Dependencies/AudioDecode -B Dependencies/AudioDecode/build -DCMAKE_BUILD_TYPE=Release
+        cmake --build Dependencies/AudioDecode/build --config Release --parallel
+
+        # One of the two patterns never matches (Windows or Linux)
+        shopt -s nullglob
+        libs=(Dependencies/AudioDecode/build/bin/Release/audiodecode-capi*.dll Dependencies/AudioDecode/build/bin/libaudiodecode-capi*.so)
+        (( ${#libs[@]} )) || { echo "no AudioDecode native library"; exit 1; }
+        printf '%s\n' "${libs[@]}"
+
     - name: Install Inno Setup
       if: runner.os == 'Windows'
       shell: pwsh
@@ -127,7 +140,7 @@ jobs:
         cp Packaging/README.txt stage/
 
     # The licenses: ChartPlayer's and its third-party notices, those of the NuGet packages with their own (a new one is
-    # added here), AudioDsp's and the .NET runtime's (the application is self-contained)
+    # added here), AudioDsp's, AudioDecode's and the .NET runtime's (the application is self-contained)
     - name: Licenses
       run: |
         mkdir -p stage/licenses/ChartPlayer
@@ -150,6 +163,10 @@ jobs:
         # AudioDsp, from its submodule
         mkdir -p stage/licenses/AudioDsp
         cp Dependencies/AudioDsp/LICENSE Dependencies/AudioDsp/THIRD-PARTY-NOTICES.txt stage/licenses/AudioDsp/
+
+        # AudioDecode (with libogg and libvorbis), from its submodule
+        mkdir -p stage/licenses/AudioDecode
+        cp Dependencies/AudioDecode/LICENSE Dependencies/AudioDecode/THIRD-PARTY-NOTICES.txt stage/licenses/AudioDecode/
 
         # The runtime pack the publish used: .NET 10's newest
         runtime=$(ls -d ~/.nuget/packages/microsoft.netcore.app.runtime.$RID/10.*/ | sort -V | tail -1)

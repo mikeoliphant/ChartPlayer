@@ -13,12 +13,9 @@
 		<CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
 		<!-- Loaded by the AudioPlugSharp CLAP/VST3 adapters: needs a .deps.json listing every dependency -->
 		<EnableDynamicLoading>true</EnableDynamicLoading>
-		<!-- As in ChartPlayerJack: NVorbis 0.9.1 although MonoGame DesktopGL asks for 0.10.4 -->
-		<NoWarn>$(NoWarn);NU1605</NoWarn>
 	</PropertyGroup>
 	<ItemGroup>
 		<PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
-		<PackageReference Include="NVorbis" Version="0.9.1" />
 	</ItemGroup>
 	<ItemGroup>
 		<!-- AudioPlugSharp (through the bridge, which makes the DAW bundles and provides the one shared AudioPlugSharp.dll
@@ -31,6 +28,9 @@
 		<!-- AudioDsp (submodule): pitch detection, the spectrum and the input level. Its native libraries come from its CMake
 		     build, Dependencies/AudioDsp/build (CI builds it first; locally, see the README). -->
 		<ProjectReference Include="..\Dependencies\AudioDsp\CSharp\AudioDsp\AudioDsp.csproj" />
+		<!-- AudioDecode (submodule): decodes the songs' audio. Its native library comes from its CMake build,
+		     Dependencies/AudioDecode/build (CI builds it first; locally, see the README). -->
+		<ProjectReference Include="..\Dependencies\AudioDecode\CSharp\AudioDecode\AudioDecode.csproj" />
 	</ItemGroup>
 
 	<!--

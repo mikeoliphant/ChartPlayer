@@ -51,7 +51,7 @@ namespace ChartPlayer
         public float SongRMS { get; private set; } = 0;
         public bool MutePartStems { get; set; } = false;
 
-        VorbisMixer vorbisReader;
+        AudioFileMixer audioMixer;
         float seekTime = -1;
         long totalSamples;
         long currentPlaybackSample = 0;
@@ -212,19 +212,19 @@ namespace ChartPlayer
                 string partNameStem = part.InstrumentName + "*.ogg";
                 string partTypeStem = part.InstrumentType.ToString().ToLowerInvariant() + "*.ogg";
 
-                vorbisReader = new VorbisMixer(path, stem, partNameStem, partTypeStem, "preview.ogg", "crowd.ogg");
+                audioMixer = new AudioFileMixer(path, stem, partNameStem, partTypeStem, "preview.ogg", "crowd.ogg");
             }
             else
             {
-                vorbisReader = new VorbisMixer(path, "preview.ogg", "crowd.ogg");
+                audioMixer = new AudioFileMixer(path, "preview.ogg", "crowd.ogg");
             }
 
-            if (vorbisReader == null)
+            if (audioMixer == null)
             {
                 throw new InvalidOperationException("Song has no audio file");
             }
 
-            SongLengthSeconds = (float)vorbisReader.TotalTime.TotalSeconds;
+            SongLengthSeconds = (float)audioMixer.TotalTime.TotalSeconds;
 
             UpdatePitchShift();
 
@@ -331,6 +331,19 @@ namespace ChartPlayer
 
         void RunDecode()
         {
+            // The song's files stay open only while it decodes
+            try
+            {
+                DecodeSong();
+            }
+            finally
+            {
+                audioMixer.Dispose();
+            }
+        }
+
+        void DecodeSong()
+        {
             long currentOutputOffset = 0;
 
             LoadedLoudness = 0;
@@ -369,16 +382,16 @@ namespace ChartPlayer
             const int BlockFrames = 512;
 
             float[] tempBuffer = new float[BlockFrames * 2];
-            long framesLeft = vorbisReader.TotalSamples;
+            long framesLeft = audioMixer.TotalSamples;
 
             // The song's rate as the resampler takes it: a sharp song read as a slower one plays at A440
-            double sourceRate = vorbisReader.SampleRate * GetResampleRatio();
+            double sourceRate = audioMixer.SampleRate * GetResampleRatio();
 
             if (PlaybackSampleRate == sourceRate)
             {
                 while (framesLeft > 0)
                 {
-                    int samplesRead = vorbisReader.ReadSamples(tempBuffer, 0, (int)Math.Min(framesLeft * 2, tempBuffer.Length));
+                    int samplesRead = audioMixer.ReadSamples(tempBuffer, 0, (int)Math.Min(framesLeft * 2, tempBuffer.Length));
 
                     // Shouldn't happen, but sanity check
                     if (samplesRead == 0)
@@ -419,7 +432,7 @@ namespace ChartPlayer
 
                 if (framesLeft > 0)
                 {
-                    int samplesRead = vorbisReader.ReadSamples(tempBuffer, 0, (int)Math.Min(framesLeft * 2, tempBuffer.Length));
+                    int samplesRead = audioMixer.ReadSamples(tempBuffer, 0, (int)Math.Min(framesLeft * 2, tempBuffer.Length));
 
                     // Shouldn't happen, but sanity check: on to the silence
                     if (samplesRead == 0)
