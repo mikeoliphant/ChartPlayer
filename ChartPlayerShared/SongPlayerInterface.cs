@@ -589,6 +589,39 @@ namespace ChartPlayer
             tuningInterface.UpdateContentLayout();
         }
 
+        // The tuning shift CC last sent (its channel, controller and value for no shift): set back to no shift when the
+        // setting is turned off or the CC moves
+        (int Channel, int Controller, int NoShiftValue)? sentTuningShift = null;
+
+        // Sends the guitar's shift for the loaded song (none without one) when re-tuning by shifting the guitar
+        void UpdateTuningShift()
+        {
+            ChartPlayerPlugin plugin = ChartPlayerGame.Instance.Plugin;
+            SongPlayerSettings settings = plugin.ChartPlayerSaveState.SongPlayerSettings;
+
+            int channel = settings.TuningMidiChannel - 1;
+            int controller = settings.TuningMidiCC;
+
+            if (sentTuningShift is { } sent)
+            {
+                if (!settings.TuningShiftByMidi || (sent.Channel != channel) || (sent.Controller != controller))
+                {
+                    plugin.SendMidiCC(sent.Channel, sent.Controller, sent.NoShiftValue);
+
+                    sentTuningShift = null;
+                }
+            }
+
+            if (!settings.TuningShiftByMidi)
+                return;
+
+            int semitones = (songPlayer != null) ? songPlayer.GuitarShiftSemitones : 0;
+
+            plugin.SendMidiCC(channel, controller, settings.GetTuningMidiValue(semitones));
+
+            sentTuningShift = (channel, controller, settings.GetTuningMidiValue(0));
+        }
+
         public void RescanSongIndex()
         {
             try
@@ -717,9 +750,12 @@ namespace ChartPlayer
                 SpeedChanged((float)speedSlider.Value);
                 songPlayer.SongTuningMode = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.SongTuningMode;
                 songPlayer.MutePartStems = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.MutePartStems;
+                songPlayer.ShiftGuitar = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.TuningShiftByMidi;
                 SetPitchShift((previous != null) ? previous.PitchShiftSemitones : 0);
 
                 songPlayer.SetSong(songPath, songData, part);
+
+                UpdateTuningShift();
 
                 // Where the previous one was, before the audio thread gets it
                 if (previous != null)
@@ -1010,17 +1046,22 @@ namespace ChartPlayer
         {
             // Muted stems and the tuning offset take effect when a song loads: reloaded only if they change for this song
             // (E Standard to None changes nothing for a song in E Standard at A440)
-            if (songPlayer != null)
+            if ((songPlayer != null) &&
+                ((songPlayer.MutePartStems != settings.MutePartStems) ||
+                 (songPlayer.GetTuningOffsetSemitones(settings.SongTuningMode) != songPlayer.TuningOffsetSemitones)))
             {
-                if ((songPlayer.MutePartStems != settings.MutePartStems) ||
-                    (songPlayer.GetTuningOffsetSemitones(settings.SongTuningMode) != songPlayer.TuningOffsetSemitones))
-                {
-                    ReloadSong();
-                }
-                else
+                ReloadSong();
+            }
+            else
+            {
+                if (songPlayer != null)
                 {
                     songPlayer.SongTuningMode = settings.SongTuningMode;
+                    songPlayer.ShiftGuitar = settings.TuningShiftByMidi;
                 }
+
+                // Loading a song sends it otherwise
+                UpdateTuningShift();
             }
 
             if ((ChartPlayerGame.Instance.Scene3D as ChartScene3D) != null)

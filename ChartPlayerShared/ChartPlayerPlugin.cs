@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.IO;
 using AudioPlugSharp;
 using AudioPlugSharpUILayout;
@@ -27,6 +28,8 @@ namespace ChartPlayer
         AudioPluginParameter pedalParameter;
         // The input level: its power (x squared), rising at once, falling over 100 ms
         readonly EnvelopeFollower<float> levelEnv = new();
+        // MIDI CCs from the UI, sent at the start of the next audio block
+        readonly ConcurrentQueue<(int Channel, int Controller, int Value)> pendingCCs = new();
 
         public ChartPlayerPlugin()
         {
@@ -188,6 +191,12 @@ namespace ChartPlayer
             this.SongPlayer = songPlayer;
         }
 
+        /// <summary>Sends a MIDI CC (channel 0 to 15) at the start of the next audio block. From any thread.</summary>
+        public void SendMidiCC(int channel, int controller, int value)
+        {
+            pendingCCs.Enqueue((channel, controller, value));
+        }
+
         public override void HandleNoteOn(int channel, int noteNumber, float velocity, int sampleOffset)
         {
             if (MidiHandler != null)
@@ -222,6 +231,11 @@ namespace ChartPlayer
             SampleHistory.CopyFrom(input);
 
             DrumMidiDeviceConfiguration.CurrentMap.SetHiHatPedalValue((float)pedalParameter.ProcessValue);
+
+            while (pendingCCs.TryDequeue(out var cc))
+            {
+                Host.SendCC(cc.Channel, cc.Controller, cc.Value, 0);
+            }
 
             do
             {

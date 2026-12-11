@@ -34,7 +34,7 @@
 	</ItemGroup>
 
 	<!--
-		The images: rendered with UILayout's and AudioPlugSharpUILayout's into one set of sheets, embedded here
+		The images: rendered with UILayout's into one set of sheets, embedded here
 		(ChartPlayerGame sets Layout.ImageAssembly). 2048-pixel sheets: the 3D scene draws every highway quad with the
 		texture of the sheet's white pixel, so its images must share a sheet with it.
 	-->

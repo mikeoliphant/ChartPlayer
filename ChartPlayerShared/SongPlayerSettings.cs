@@ -41,6 +41,29 @@ namespace ChartPlayer
         // scale from before the layout followed the display's scale.
         public float InterfaceSize { get; set; } = 1.0f;
         public string DrumMidiMapName { get; set; } = null;
+
+        // Re-tuning by shifting the guitar, not the song: a MIDI CC sent when a song loads tells a pitch shifter after
+        // the guitar (such as Stompbox's PitchShift) the song's tuning in whole semitones
+        public bool TuningShiftByMidi { get; set; } = false;
+        public int TuningMidiChannel { get; set; } = 1;     // 1 to 16
+        public int TuningMidiCC { get; set; } = 20;
+        // The receiving parameter's range: CC value 0 is the minimum, 127 the maximum. It should be in whole semitones (a
+        // continuous parameter lands up to half a CC step off: about 9 cents for -12 to 12).
+        public int TuningMidiMinSemitones { get; set; } = -12;
+        public int TuningMidiMaxSemitones { get; set; } = 12;
+
+        /// <summary>The CC value for a shift in semitones, over the receiving parameter's range.</summary>
+        public int GetTuningMidiValue(int semitones)
+        {
+            int range = TuningMidiMaxSemitones - TuningMidiMinSemitones;
+
+            if (range <= 0)
+                return 0;
+
+            int value = (int)Math.Round((semitones - TuningMidiMinSemitones) * 127.0 / range);
+
+            return Math.Clamp(value, 0, 127);
+        }
     }
 
     public class SongPlayerSettingsInterface : InputDialog
@@ -123,10 +146,60 @@ namespace ChartPlayer
 
             vStack.Children.Add(CreateTextToggleOption("InvertStrings", newSettings, "String Orientation:", "Low On Top", "Low On Bottom", highlightOn: false));
             vStack.Children.Add(CreateEnumOption("SongTuningMode", newSettings, "Song Re-Tuning"));
+            vStack.Children.Add(CreateTextToggleOption("TuningShiftByMidi", newSettings, "Re-Tune by Shifting:", "Guitar (MIDI CC)", "Song", highlightOn: false));
+            vStack.Children.Add(CreateOptionRow("MIDI Channel / CC:",
+                CreateIntOption("TuningMidiChannel", newSettings, Enumerable.Range(1, 16)),
+                CreateIntOption("TuningMidiCC", newSettings, Enumerable.Range(0, 128))));
+            vStack.Children.Add(CreateOptionRow("CC Range (semitones):",
+                CreateIntOption("TuningMidiMinSemitones", newSettings, Enumerable.Range(-24, 25)),
+                CreateIntOption("TuningMidiMaxSemitones", newSettings, Enumerable.Range(0, 25))));
             vStack.Children.Add(CreateTextToggleOption("BassUsingGuitar", newSettings, "Play bass using a guitar: ", "Yes", "No"));
             vStack.Children.Add(CreateFloatOption("NoteDisplaySeconds", newSettings, "Note Display Length (secs):", 1, 5, 1));
 
             return vStack;
+        }
+
+        // A description on the left, the controls on the right
+        UIElement CreateOptionRow(string description, params UIElement[] controls)
+        {
+            HorizontalStack hStack = new HorizontalStack()
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                ChildSpacing = 20
+            };
+
+            hStack.Children.Add(new TextBlock(description) { VerticalAlignment = EVerticalAlignment.Center });
+
+            hStack.Children.Add(new UIElement { HorizontalAlignment = EHorizontalAlignment.Stretch });
+
+            foreach (UIElement control in controls)
+            {
+                hStack.Children.Add(control);
+            }
+
+            return hStack;
+        }
+
+        // A drop-down of whole numbers
+        UIElement CreateIntOption(string property, object obj, IEnumerable<int> values)
+        {
+            PropertyInfo prop = obj.GetType().GetProperty(property);
+
+            DropDown<int> dropDown = new DropDown<int>()
+            {
+                HorizontalAlignment = EHorizontalAlignment.Left,
+                DesiredWidth = 80
+            };
+
+            dropDown.SetItems(values.Select(value => (value.ToString(), value)));
+            dropDown.SelectValue(value => value == (int)prop.GetValue(obj));
+
+            dropDown.SelectAction = delegate
+            {
+                prop.SetValue(obj, dropDown.Value);
+            };
+
+            return dropDown;
         }
 
         UIElement DrumsTab()
@@ -174,7 +247,16 @@ namespace ChartPlayer
 
             hStack.Children.Add(new UIElement { HorizontalAlignment = EHorizontalAlignment.Stretch });
 
-            TextToggleButton button = new TextToggleButton(option1, option2, highlightOn) { ClickAction = delegate { prop.SetValue(obj, !(bool)prop.GetValue(obj)); } };
+            TextToggleButton button = new TextToggleButton(option1, option2, highlightOn)
+            {
+                ClickAction = delegate
+                {
+                    prop.SetValue(obj, !(bool)prop.GetValue(obj));
+
+                    // The two texts can differ in width
+                    Layout.Current.UpdateLayout();
+                }
+            };
             button.SetPressed((bool)prop.GetValue(obj));
             hStack.Children.Add(button);
 

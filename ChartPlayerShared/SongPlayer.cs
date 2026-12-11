@@ -45,6 +45,29 @@ namespace ChartPlayer
             }
         }
         public double TuningOffsetSemitones { get; private set; } = 0;
+        /// <summary>
+        /// The guitar is shifted to the song's tuning (by a MIDI CC to a pitch shifter, <see cref="GuitarShiftSemitones"/>)
+        /// instead of the song to the guitar's: the song plays in its own key, apart from the A440 correction.
+        /// </summary>
+        public bool ShiftGuitar
+        {
+            get { return shiftGuitar; }
+
+            set
+            {
+                shiftGuitar = value;
+
+                UpdatePitchShift();
+            }
+        }
+        /// <summary>
+        /// The whole semitones to shift the guitar by for the loaded song's tuning: the tuning offset without the A440
+        /// correction (the song is resampled for that).
+        /// </summary>
+        public int GuitarShiftSemitones
+        {
+            get { return (int)Math.Round(TuningOffsetSemitones - (resampleCents / 100.0)); }
+        }
         public double PitchShiftSemitones { get; private set; } = 0;
         public float[] Loudness { get; } = new float[512];
         public int LoadedLoudness { get; private set; } = 0;
@@ -58,6 +81,7 @@ namespace ChartPlayer
         Thread decodeThread = null;
         float[][] sampleData = new float[2][];
         ESongTuningMode songTuningMode = ESongTuningMode.A440;
+        bool shiftGuitar = false;
 
         // The song's offset from A440, corrected when it's decoded (resampled to play that much lower, so also that much
         // longer: the song's seconds stay proportional to the buffer). Part of TuningOffsetSemitones, so not shifted live.
@@ -93,8 +117,12 @@ namespace ChartPlayer
 
         void UpdatePitchShift()
         {
-            // Rounded, so a tuning offset that is all A440 correction leaves exactly 0 (and the song isn't stretched)
-            double semitones = Math.Round(PitchShiftSemitones - TuningOffsetSemitones + (resampleCents / 100.0), 6);
+            // When the guitar takes the tuning's whole semitones, only the user's own shift is left for the song
+            double guitarShift = shiftGuitar ? GuitarShiftSemitones : 0;
+
+            // Rounded, so a tuning offset that is all A440 correction (or the guitar's) leaves exactly 0 (and the song
+            // isn't stretched)
+            double semitones = Math.Round(PitchShiftSemitones - TuningOffsetSemitones + (resampleCents / 100.0) + guitarShift, 6);
 
             // 0 too for no shift (transposed back to 0, or None)
             shiftSemitones = (SongTuningMode != ESongTuningMode.None) ? (float)semitones : 0;
