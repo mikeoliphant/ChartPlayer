@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Microsoft.Xna.Framework;
+using System.Numerics;
 
 namespace ChartPlayer
 {
@@ -20,7 +20,7 @@ namespace ChartPlayer
         public float FarPlane { get; set; } = 10000;
 
         public Vector3 Position { get; set; }
-        public Vector3 Up { get; set; } = Vector3.Up;
+        public Vector3 Up { get; set; } = Vector3.UnitY;
         public Vector3 Right { get; set; }
         public Vector3 Forward { get; set; }
 
@@ -34,31 +34,31 @@ namespace ChartPlayer
         public void SetLookAt(Vector3 lookAt)
         {
             Forward = Vector3.Normalize(lookAt - Position);
-            Right = Vector3.Normalize(Vector3.Cross(Forward, Vector3.Up));
+            Right = Vector3.Normalize(Vector3.Cross(Forward, Vector3.UnitY));
             Up = Vector3.Normalize(Vector3.Cross(Right, Forward));
         }
 
-        public virtual Matrix GetProjectionMatrix()
+        public virtual Matrix4x4 GetProjectionMatrix()
         {
             if (IsOrthographic)
             {
-                return Matrix.CreateOrthographic((float)ViewportWidth / OrthographicScale, (float)ViewportHeight / OrthographicScale, NearPlane, FarPlane);
+                return Matrix4x4.CreateOrthographic((float)ViewportWidth / OrthographicScale, (float)ViewportHeight / OrthographicScale, NearPlane, FarPlane);
             }
             else
             {
-                return Matrix.CreatePerspectiveFieldOfView(FieldOfView,
+                return Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView,
                     (float)ViewportWidth /
                     (float)ViewportHeight,
                     NearPlane, FarPlane);
             }
         }
 
-        public virtual Matrix GetViewMatrix()
+        public virtual Matrix4x4 GetViewMatrix()
         {
             if (MirrorLeftRight)
-                return Matrix.CreateLookAt(Position, Position + Forward, Up) * Matrix.CreateScale(-1, 1, 1);
+                return Matrix4x4.CreateLookAt(Position, Position + Forward, Up) * Matrix4x4.CreateScale(-1, 1, 1);
             else
-                return Matrix.CreateLookAt(Position, Position + Forward, Up);
+                return Matrix4x4.CreateLookAt(Position, Position + Forward, Up);
 
         }
 

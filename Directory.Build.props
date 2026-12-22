@@ -6,8 +6,8 @@
 		AudioPlugSharpUILayout depends on.
 	-->
 	<PropertyGroup>
-		<AudioPlugSharpVersion>0.8.1-preview.1</AudioPlugSharpVersion>
-		<UILayoutVersion>0.1.1</UILayoutVersion>
+		<AudioPlugSharpVersion>0.9.0-preview.1</AudioPlugSharpVersion>
+		<UILayoutVersion>0.2.0-preview.1</UILayoutVersion>
 	</PropertyGroup>
 
 </Project>

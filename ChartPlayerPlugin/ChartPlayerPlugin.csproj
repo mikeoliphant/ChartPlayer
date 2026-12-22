@@ -15,11 +15,8 @@
 		<EnableDynamicLoading>true</EnableDynamicLoading>
 	</PropertyGroup>
 	<ItemGroup>
-		<PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
-	</ItemGroup>
-	<ItemGroup>
 		<!-- AudioPlugSharp (through the bridge, which makes the DAW bundles and provides the one shared AudioPlugSharp.dll
-		     at run time) and its UILayout editor glue, which brings UILayout.MonoGame -->
+		     at run time) and its UILayout editor glue, which brings UILayout.OpenGL -->
 		<PackageReference Include="AudioPlugSharpBridge" Version="$(AudioPlugSharpVersion)" />
 		<PackageReference Include="AudioPlugSharpUILayout" Version="$(AudioPlugSharpVersion)" />
 		<PackageReference Include="UILayout.ImageSheetProcessor" Version="$(UILayoutVersion)" PrivateAssets="all" />

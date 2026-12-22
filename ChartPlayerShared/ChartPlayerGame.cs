@@ -4,7 +4,7 @@ using SongFormat;
 
 namespace ChartPlayer
 {
-    public class ChartPlayerGame : MonoGameLayout
+    public class ChartPlayerGame : GpuLayout
     {
         public static ChartPlayerGame Instance { get; private set; }
 
@@ -26,14 +26,9 @@ namespace ChartPlayer
             ImageAssembly = typeof(ChartPlayerGame).Assembly;
         }
 
-        public override void SetHost(MonoGameHost host)
+        public override void SetHost(GpuHost host)
         {
-            // Before base.SetHost: it picks the blend state from this
-            //host.UsePremultipliedAlpha = true;
-
             base.SetHost(host);
-
-            Host.InactiveSleepTime = TimeSpan.Zero;
 
             // The controls' look is UILayout's default theme; the help text's blank lines are half height
             Theme.Font.SpriteFont.EmptyLinePercent = 0.5f;

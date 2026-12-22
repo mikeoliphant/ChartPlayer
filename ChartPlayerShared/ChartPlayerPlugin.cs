@@ -38,7 +38,9 @@ namespace ChartPlayer
             Contact = "contact@nostatic.org";
             PluginName = "ChartPlayer";
             PluginCategory = "Fx";
-            PluginVersion = "1.0.0";
+
+            // The version this was built as (the plugin project's <Version>, or CI's)
+            PluginVersion = typeof(ChartPlayerPlugin).Assembly.GetName().Version.ToString(3);
 
             // Unique 64bit ID for the plugin
             LegacyPluginID = 0x5DE6625BF8214E2F;
@@ -98,7 +100,7 @@ namespace ChartPlayer
             get { return true; }
         }
 
-        protected override MonoGameLayout CreateEditorLayout()
+        protected override GpuLayout CreateEditorLayout()
         {
             Logger.Log("Create editor");
 

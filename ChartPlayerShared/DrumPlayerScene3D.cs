@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using Microsoft.Xna.Framework;
+using System.Numerics;
 using UILayout;
 using SongFormat;
 
@@ -160,7 +160,6 @@ namespace ChartPlayer
             FogEnabled = true;
             FogStart = cameraDistance + (NoteDisplayDistance * .6f);
             FogEnd = cameraDistance + NoteDisplayDistance;
-            FogColor = UIColor.Black;
 
             try
             {

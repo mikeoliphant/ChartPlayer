@@ -1,6 +1,6 @@
 ﻿using System;
-using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
+using System.Drawing;
+using System.Numerics;
 using UILayout;
 
 namespace ChartPlayer
@@ -9,34 +9,25 @@ namespace ChartPlayer
     {
         public Camera3D Camera { get; set; }
 
-        public bool FogEnabled
+        /// <summary>Whether quads fade to black with their distance from the camera, from <see cref="FogStart"/> to
+        /// <see cref="FogEnd"/>. All of a frame's quads get what's set when they have been added.</summary>
+        public bool FogEnabled { get; set; }
+        public float FogStart { get; set; }
+        public float FogEnd { get; set; }
+
+        // The highway is seen at a low angle: its images stay sharp across it
+        const int Anisotropy = 4;
+
+        struct Quad
         {
-            get { return basicEffect.FogEnabled; }
-            set { basicEffect.FogEnabled = value; }
+            public Texture Texture;
+            public QuadVertex BottomLeft, TopLeft, TopRight, BottomRight;
         }
 
-        public float FogStart
-        {
-            get { return basicEffect.FogStart; }
-            set { basicEffect.FogStart = value; }
-        }
-
-        public float FogEnd
-        {
-            get { return basicEffect.FogEnd; }
-            set { basicEffect.FogEnd = value; }
-        }
-
-        public UIColor FogColor
-        {
-            get { return new UIColor(new System.Numerics.Vector3(basicEffect.FogColor.X, basicEffect.FogColor.Y, basicEffect.FogColor.Z)); }
-            set { basicEffect.FogColor = value.NativeColor.ToVector3(); }
-        }
-
-        BasicEffect basicEffect;
-        QuadBatch quadBatch;
-
-        VertexPositionColorTexture[] verts = new VertexPositionColorTexture[4];
+        readonly QuadBatch quadBatch;
+        Quad[] quads = new Quad[1024];
+        int numQuads;
+        Texture anisotropicTexture;
 
         public Scene3D()
         {
@@ -44,11 +35,7 @@ namespace ChartPlayer
             Camera.Position = new Vector3(0, 0, 5);
             Camera.Forward = new Vector3(0, 0, -1);
 
-            basicEffect = new BasicEffect(MonoGameLayout.Current.Host.GraphicsDevice);
-            basicEffect.VertexColorEnabled = true;
-            basicEffect.TextureEnabled = true;
-
-            quadBatch = new QuadBatch(43688);
+            quadBatch = new QuadBatch(GpuLayout.Current.Host.Device, QuadBatch.MaxQuads);
         }
 
         protected virtual void Dispose(bool disposing)
@@ -57,9 +44,6 @@ namespace ChartPlayer
             {
                 if (disposing)
                 {
-                    if (basicEffect != null)
-                        basicEffect.Dispose();
-
                     if (quadBatch != null)
                         quadBatch.Dispose();
                 }
@@ -81,21 +65,53 @@ namespace ChartPlayer
 
         public virtual void Draw()
         {
-            basicEffect.Projection = Camera.GetProjectionMatrix();
-            basicEffect.View = Camera.GetViewMatrix();
-            basicEffect.World = Matrix.Identity;
-            basicEffect.Texture = MonoGameLayout.Current.GraphicsContext.SingleWhitePixelImage.Texture;
-
-            MonoGameLayout.Current.Host.GraphicsDevice.SamplerStates[0] = SamplerState.AnisotropicClamp;
-            MonoGameLayout.Current.Host.GraphicsDevice.BlendState = BlendState.AlphaBlend;
-            MonoGameLayout.Current.Host.GraphicsDevice.DepthStencilState = DepthStencilState.None;
-            MonoGameLayout.Current.Host.GraphicsDevice.RasterizerState = RasterizerState.CullNone;
-
-            quadBatch.Begin();
+            numQuads = 0;
 
             DrawQuads();
 
-            quadBatch.Draw(basicEffect);
+            Matrix4x4 view = Camera.GetViewMatrix();
+
+            quadBatch.Begin(view * Camera.GetProjectionMatrix());
+
+            for (int i = 0; i < numQuads; i++)
+            {
+                ref Quad quad = ref quads[i];
+
+                Span<QuadVertex> vertices = quadBatch.AddQuad(quad.Texture);
+
+                vertices[0] = WithFog(quad.BottomLeft, view);
+                vertices[1] = WithFog(quad.TopLeft, view);
+                vertices[2] = WithFog(quad.TopRight, view);
+                vertices[3] = WithFog(quad.BottomRight, view);
+            }
+
+            quadBatch.End();
+
+            // The scenes' images are all in one sheet, so the last texture is the only one. It changes with the UI's scale.
+            if ((numQuads > 0) && (quads[numQuads - 1].Texture != anisotropicTexture))
+            {
+                anisotropicTexture = quads[numQuads - 1].Texture;
+
+                AnisotropyHack.SetForLastTexture(Anisotropy);
+            }
+        }
+
+        // Fades a corner to black by its distance in front of the camera. The colors are premultiplied: the alpha stays, so
+        // what is behind is covered as much as before.
+        QuadVertex WithFog(QuadVertex vertex, in Matrix4x4 view)
+        {
+            if (!FogEnabled)
+                return vertex;
+
+            float distance = -Vector3.Transform(vertex.Position, view).Z;
+            float light = 1 - Math.Clamp((distance - FogStart) / (FogEnd - FogStart), 0, 1);
+
+            UIColor color = vertex.Color;
+
+            vertex.Color = new UIColor((byte)MathF.Round(color.R * light), (byte)MathF.Round(color.G * light),
+                (byte)MathF.Round(color.B * light), color.A);
+
+            return vertex;
         }
 
         public virtual void DrawQuads()
@@ -105,29 +121,29 @@ namespace ChartPlayer
         public void DrawQuad(UIImage image, Vector3 bottomLeft, UIColor blColor, Vector3 topLeft, UIColor tlColor,
             Vector3 topRight, UIColor trColor, Vector3 bottomRight, UIColor brColor)
         {
-            verts[0] = new VertexPositionColorTexture
+            verts[0] = new QuadVertex
             {
                 Position = bottomLeft,
                 Color = blColor.NativeColor,
-                TextureCoordinate = new Vector2((float)image.XOffset / (float)image.ActualWidth, (float)(image.YOffset + image.Height) / (float)image.ActualHeight)
+                TexturePosition = new Vector2((float)image.XOffset / (float)image.ActualWidth, (float)(image.YOffset + image.Height) / (float)image.ActualHeight)
             };
-            verts[1] = new VertexPositionColorTexture
+            verts[1] = new QuadVertex
             {
                 Position = topLeft,
                 Color = tlColor.NativeColor,
-                TextureCoordinate = new Vector2((float)image.XOffset / (float)image.ActualWidth, (float)image.YOffset / (float)image.ActualHeight)
+                TexturePosition = new Vector2((float)image.XOffset / (float)image.ActualWidth, (float)image.YOffset / (float)image.ActualHeight)
             };
-            verts[2] = new VertexPositionColorTexture
+            verts[2] = new QuadVertex
             {
                 Position = topRight,
                 Color = trColor.NativeColor,
-                TextureCoordinate = new Vector2((float)(image.XOffset + image.Width) / (float)image.ActualWidth, (float)image.YOffset / (float)image.ActualHeight)
+                TexturePosition = new Vector2((float)(image.XOffset + image.Width) / (float)image.ActualWidth, (float)image.YOffset / (float)image.ActualHeight)
             };
-            verts[3] = new VertexPositionColorTexture
+            verts[3] = new QuadVertex
             {
                 Position = bottomRight,
                 Color = brColor.NativeColor,
-                TextureCoordinate = new Vector2((image.XOffset + image.Width) / (float)image.ActualWidth, (float)(image.YOffset + image.Height) / (float)image.ActualHeight)
+                TexturePosition = new Vector2((image.XOffset + image.Width) / (float)image.ActualWidth, (float)(image.YOffset + image.Height) / (float)image.ActualHeight)
             };
 
             DrawQuad(image, verts);
@@ -136,34 +152,35 @@ namespace ChartPlayer
         public void DrawQuad(UIImage image, Rectangle srcRectangle, Vector3 bottomLeft, UIColor blColor, Vector3 topLeft, UIColor tlColor,
             Vector3 topRight, UIColor trColor, Vector3 bottomRight, UIColor brColor)
         {
-            verts[0] = new VertexPositionColorTexture
+            verts[0] = new QuadVertex
             {
                 Position = bottomLeft,
                 Color = blColor.NativeColor,
-                TextureCoordinate = new Vector2((float)(image.XOffset + srcRectangle.Left) / (float)image.ActualWidth, (float)(image.YOffset + srcRectangle.Bottom) / (float)image.ActualHeight)
+                TexturePosition = new Vector2((float)(image.XOffset + srcRectangle.Left) / (float)image.ActualWidth, (float)(image.YOffset + srcRectangle.Bottom) / (float)image.ActualHeight)
             };
-            verts[1] = new VertexPositionColorTexture
+            verts[1] = new QuadVertex
             {
                 Position = topLeft,
                 Color = tlColor.NativeColor,
-                TextureCoordinate = new Vector2((float)(image.XOffset + srcRectangle.Left) / (float)image.ActualWidth, (float)(image.YOffset + srcRectangle.Top) / (float)image.ActualHeight)
+                TexturePosition = new Vector2((float)(image.XOffset + srcRectangle.Left) / (float)image.ActualWidth, (float)(image.YOffset + srcRectangle.Top) / (float)image.ActualHeight)
             };
-            verts[2] = new VertexPositionColorTexture
+            verts[2] = new QuadVertex
             {
                 Position = topRight,
                 Color = trColor.NativeColor,
-                TextureCoordinate = new Vector2((float)(image.XOffset + srcRectangle.Right) / (float)image.ActualWidth, (float)(image.YOffset + srcRectangle.Top) / (float)image.ActualHeight)
+                TexturePosition = new Vector2((float)(image.XOffset + srcRectangle.Right) / (float)image.ActualWidth, (float)(image.YOffset + srcRectangle.Top) / (float)image.ActualHeight)
             };
-            verts[3] = new VertexPositionColorTexture
+            verts[3] = new QuadVertex
             {
                 Position = bottomRight,
                 Color = brColor.NativeColor,
-                TextureCoordinate = new Vector2((image.XOffset + srcRectangle.Right) / (float)image.ActualWidth, (float)(image.YOffset + srcRectangle.Bottom) / (float)image.ActualHeight)
+                TexturePosition = new Vector2((image.XOffset + srcRectangle.Right) / (float)image.ActualWidth, (float)(image.YOffset + srcRectangle.Bottom) / (float)image.ActualHeight)
             };
 
             DrawQuad(image, verts);
         }
 
+        QuadVertex[] verts = new QuadVertex[4];
         float[] xPercents = new float[4];
         float[] yPercents = new float[4];
         float[] xTexCoords = new float[4];
@@ -208,35 +225,35 @@ namespace ChartPlayer
                 for (int y = 0; y < 3; y++)
                 {
                     // Bottom Left;
-                    verts[0] = new VertexPositionColorTexture
+                    verts[0] = new QuadVertex
                     {
                         Position = topLeft + (over * blah[x]) + (down * blah[y + 1]),
                         Color = color.NativeColor,
-                        TextureCoordinate = new Vector2(xTexCoords[x], yTexCoords[y + 1])
+                        TexturePosition = new Vector2(xTexCoords[x], yTexCoords[y + 1])
                     };
 
                     // Top left
-                    verts[1] = new VertexPositionColorTexture
+                    verts[1] = new QuadVertex
                     {
                         Position = topLeft + (over * blah[x]) + (down * blah[y]),
                         Color = color.NativeColor,
-                        TextureCoordinate = new Vector2(xTexCoords[x], yTexCoords[y])
+                        TexturePosition = new Vector2(xTexCoords[x], yTexCoords[y])
                     };
 
                     // Top Right
-                    verts[2] = new VertexPositionColorTexture
+                    verts[2] = new QuadVertex
                     {
                         Position = topLeft + (over * blah[x + 1]) + (down * blah[y]),
                         Color = color.NativeColor,
-                        TextureCoordinate = new Vector2(xTexCoords[x + 1], yTexCoords[y])
+                        TexturePosition = new Vector2(xTexCoords[x + 1], yTexCoords[y])
                     };
 
                     // Bottom Right
-                    verts[3] = new VertexPositionColorTexture
+                    verts[3] = new QuadVertex
                     {
                         Position = topLeft + (over * blah[x + 1]) + (down * blah[y + 1]),
                         Color = color.NativeColor,
-                        TextureCoordinate = new Vector2(xTexCoords[x + 1], yTexCoords[y + 1])
+                        TexturePosition = new Vector2(xTexCoords[x + 1], yTexCoords[y + 1])
                     };
 
                     DrawQuad(image, verts);
@@ -244,9 +261,19 @@ namespace ChartPlayer
             }
         }
 
-        public void DrawQuad(UIImage image, VertexPositionColorTexture[] vertices)
+        public void DrawQuad(UIImage image, QuadVertex[] vertices)
         {
-            quadBatch.AddQuad(vertices);
+            if (numQuads == quads.Length)
+                Array.Resize(ref quads, quads.Length * 2);
+
+            quads[numQuads++] = new Quad
+            {
+                Texture = image.Texture,
+                BottomLeft = vertices[0],
+                TopLeft = vertices[1],
+                TopRight = vertices[2],
+                BottomRight = vertices[3]
+            };
         }
     }
 }

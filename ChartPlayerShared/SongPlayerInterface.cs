@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Xml.Serialization;
 using UILayout;
-using Microsoft.Xna.Framework;
+using System.Numerics;
 using SongFormat;
 using AudioPlugSharp;
 

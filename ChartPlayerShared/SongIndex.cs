@@ -8,7 +8,6 @@ using System.Text.Json.Serialization;
 using System.Web;
 using System.Xml.Serialization;
 using AudioPlugSharp;
-using Microsoft.Xna.Framework.Media;
 using SongFormat;
 using UILayout;
 

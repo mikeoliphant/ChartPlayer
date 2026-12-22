@@ -2,7 +2,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
-using Microsoft.Xna.Framework;
+using System.Drawing;
+using System.Numerics;
 using UILayout;
 using SongFormat;
 
@@ -19,7 +20,7 @@ namespace ChartPlayer
         public FretCamera()
         {
             Position = new Vector3(0, 0, 5);
-            Up = Vector3.Up;
+            Up = Vector3.UnitY;
             Forward = new Vector3(0, 0, -1);
 
             FieldOfView = (float)Math.PI / 4.0f;
@@ -277,7 +278,6 @@ namespace ChartPlayer
             FogEnabled = true;
             FogStart = 400;
             FogEnd = fretCamera.CameraDistance + fretCamera.FocusDist;
-            FogColor = UIColor.Black;
 
             try
             {
