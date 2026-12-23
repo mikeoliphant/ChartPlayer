@@ -14,10 +14,6 @@ namespace ChartPlayerImages
         {
             images.AddFont("LargeFont", "Inter_18pt-Bold.ttf", 32);
 
-            images.AddSvg("Play");
-            images.AddSvg("Pause");
-            images.AddSvg("Rewind");
-
             images.AddSvg("LevelDisplay");
 
             // Drawn on the 3D note highway

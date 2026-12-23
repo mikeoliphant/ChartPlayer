@@ -27,7 +27,6 @@ namespace ChartPlayer
         readonly QuadBatch quadBatch;
         Quad[] quads = new Quad[1024];
         int numQuads;
-        Texture anisotropicTexture;
 
         public Scene3D()
         {
@@ -35,7 +34,7 @@ namespace ChartPlayer
             Camera.Position = new Vector3(0, 0, 5);
             Camera.Forward = new Vector3(0, 0, -1);
 
-            quadBatch = new QuadBatch(GpuLayout.Current.Host.Device, QuadBatch.MaxQuads);
+            quadBatch = new QuadBatch(GpuLayout.Current.Host.Device, QuadBatch.MaxQuads) { MaxAnisotropy = Anisotropy };
         }
 
         protected virtual void Dispose(bool disposing)
@@ -86,14 +85,6 @@ namespace ChartPlayer
             }
 
             quadBatch.End();
-
-            // The scenes' images are all in one sheet, so the last texture is the only one. It changes with the UI's scale.
-            if ((numQuads > 0) && (quads[numQuads - 1].Texture != anisotropicTexture))
-            {
-                anisotropicTexture = quads[numQuads - 1].Texture;
-
-                AnisotropyHack.SetForLastTexture(Anisotropy);
-            }
         }
 
         // Fades a corner to black by its distance in front of the camera. The colors are premultiplied: the alpha stays, so

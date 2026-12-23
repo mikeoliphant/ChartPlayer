@@ -5,7 +5,7 @@ https://github.com/mikeoliphant/ChartPlayer.
 
 This file covers the third-party software ChartPlayer itself brings in: none at the moment. AudioPlugSharp,
 AudioIOSharp, JackSharpCore, AudioDsp (with the code it carries from TONE3000 and pffft), AudioDecode (with libogg and
-libvorbis) and UILayout (with StbImageSharp, NativeFileDialogNET, and the Inter font, which ChartPlayer renders too)
-have their own notices, in the other folders in licenses/.
+libvorbis) and UILayout (with StbImageSharp, NativeFileDialogNET, Google's Material Symbols icons, and the Inter font,
+which ChartPlayer renders too) have their own notices, in the other folders in licenses/.
 
 Kept by hand: when a dependency is added or its version changes, update this file.

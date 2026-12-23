@@ -32,7 +32,6 @@
     <Compile Include="$(MSBuildThisFileDirectory)SongPlayerSettings.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TunerInterface.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)VocalDisplay.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)AnisotropyHack.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)AudioFileMixer.cs" />
   </ItemGroup>
 </Project>

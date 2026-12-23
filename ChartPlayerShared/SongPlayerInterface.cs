@@ -465,7 +465,7 @@ namespace ChartPlayer
             };
             playTimeInterface.Content = playTimeStack;
 
-            var rewindButton = new ImageButton("Rewind")
+            var rewindButton = new ImageButton(Icons.Restart)
             {
                 VerticalAlignment = EVerticalAlignment.Center,
                 ClickAction = delegate
@@ -477,19 +477,13 @@ namespace ChartPlayer
                 }
             };
 
-            // More room around the icon than an image button's frame gives, closer to the text buttons
-            LayoutPadding transportPadding = new LayoutPadding(10, 6);
-
-            rewindButton.Frame.ContentPadding = transportPadding;
             playTimeStack.Children.Add(rewindButton);
 
-            pauseButton = new ImageToggleButton("Play", "Pause")
+            pauseButton = new ImageToggleButton(Icons.Play, Icons.Pause)
             {
                 VerticalAlignment = EVerticalAlignment.Center,
                 ClickAction = TogglePaused
             };
-
-            pauseButton.Frame.ContentPadding = transportPadding;
             playTimeStack.Children.Add(pauseButton);
 
             playTimeTextWrapper = new UIElementWrapper()
