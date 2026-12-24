@@ -7,3 +7,6 @@
 [submodule "Dependencies/AudioDecode"]
 	path = Dependencies/AudioDecode
 	url = https://github.com/mikeoliphant/AudioDecode
+[submodule "Dependencies/SpeechRecognition"]
+	path = Dependencies/SpeechRecognition
+	url = https://github.com/mikeoliphant/SpeechRecognition
