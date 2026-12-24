@@ -1,0 +1,567 @@
+From c1d0ee745733320d6dccb8e4b27e53fc415254c7 Mon Sep 17 00:00:00 2001
+From: fpozzobon <12074690+fpozzobon@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 22:59:42 +0200
+Subject: [PATCH] audio rubberband for slow
+
+---
+ .gitignore                 |   1 +
+ AudioDsp/CMakeLists.txt    |   4 +
+ AudioDsp/PitchShifter.cpp  |  16 ++-
+ AudioDsp/TimeStretcher.cpp | 225 +++++++++++++++++++++++++------------
+ AudioDsp/TimeStretcher.h   |  58 ++++------
+ CMakeLists.txt             |  22 +++-
+ build/.gitignore           |   4 -
+ 7 files changed, 207 insertions(+), 123 deletions(-)
+ delete mode 100644 build/.gitignore
+
+diff --git a/.gitignore b/.gitignore
+index 9491a2f..66ac0ef 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -3,6 +3,7 @@
+ ##
+ ## Get latest from https://github.com/github/gitignore/blob/master/VisualStudio.gitignore
+ 
++build/
+ # User-specific files
+ *.rsuser
+ *.suo
+diff --git a/AudioDsp/CMakeLists.txt b/AudioDsp/CMakeLists.txt
+index 8e4bc58..9d63dec 100644
+--- a/AudioDsp/CMakeLists.txt
++++ b/AudioDsp/CMakeLists.txt
+@@ -18,6 +18,10 @@ function(audiodsp_add_library name)
+ 	# Worker's thread
+ 	find_package(Threads REQUIRED)
+ 	target_link_libraries(${name} PUBLIC Threads::Threads)
++	target_link_libraries(AudioDsp PUBLIC rubberband_static)
++	if(TARGET AudioDsp-avx2)
++		target_link_libraries(AudioDsp-avx2 PUBLIC rubberband_static)
++	endif()
+ 
+ 	if(UNIX)
+ 		target_link_libraries(${name} PUBLIC m)
+diff --git a/AudioDsp/PitchShifter.cpp b/AudioDsp/PitchShifter.cpp
+index 5693754..e2ed42e 100644
+--- a/AudioDsp/PitchShifter.cpp
++++ b/AudioDsp/PitchShifter.cpp
+@@ -289,10 +289,13 @@ void PitchShifter<T>::UpdateFadeRange()
+ 
+ 	if (ratio > speed)
+ 	{
+-		hi = std::max<double>(fadeMinLen, std::min(hi, (double)(dMax - dMin) / (6.0 * drift)));
++		double div = (speed < 1.0) ? 3.5 : 6.0;
++		double share = (speed < 1.0) ? 0.35 : UPSHIFT_LAND_SHARE;
++
++		hi = std::max<double>(fadeMinLen, std::min(hi, (double)(dMax - dMin) / (div * drift)));
+ 
+ 		double cost = drift * (2.0 * hi + lead + 4.0) + 6.0;
+-		double budget = dMax * (1.0 - UPSHIFT_LAND_SHARE);
++		double budget = dMax * (1.0 - share);
+ 
+ 		if (cost > budget)
+ 		{
+@@ -400,8 +403,10 @@ void PitchShifter<T>::Consider(int d)
+ {
+ 	double curDelay = (double)(search.now0 - search.a0);
+ 	double jump = std::max(1.0, fabs(curDelay - (double)d));
++	double effJump = (speed < 1.0) ? std::min(jump, sampleRate * 0.040) : jump;
+ 	double ncc = NccAt(search.now0 - d);
+-	double score = -(1.0 - ncc) / jump;
++	double err = 1.0 - ncc;
++	double score = -((speed < 1.0) ? (err * err) : err) / effJump;
+ 
+ 	if (score > search.bestScore)
+ 	{
+@@ -461,7 +466,8 @@ void PitchShifter<T>::StartFade(int64_t jump, int fadeSamples)
+ 	fading = true;
+ 	fade = 0.0;
+ 	fadeInc = 1.0 / fadeSamples;
+-	fadeNcc = std::clamp(search.bestNcc, 0.0, 1.0);
++	double rawNcc = std::clamp(search.bestNcc, 0.0, 1.0);
++	fadeNcc = (speed < 1.0) ? (0.35 * rawNcc) : rawNcc;
+ }
+ 
+ // Runs the detector on one control sample; true on a pick attack
+@@ -630,7 +636,7 @@ size_t PitchShifter<T>::Run(const T* const* input, size_t sourceFrames, T* const
+ 			// An attack waits for the tap; one a tap has reached is done with. It is registered at its first frame,
+ 			// and becomes the detector's reference at once (a re-trigger needs a fresh dip), or the detector keeps
+ 			// firing through the attack and its frame slides later.
+-			if (onset && ((now - lastOnset) > refractory))
++			if ((headSpeed >= 0.85) && onset && ((now - lastOnset) > refractory))
+ 			{
+ 				pendingOnset = now;
+ 				pendingChecked = false;
+diff --git a/AudioDsp/TimeStretcher.cpp b/AudioDsp/TimeStretcher.cpp
+index d1dd4c1..e14a287 100644
+--- a/AudioDsp/TimeStretcher.cpp
++++ b/AudioDsp/TimeStretcher.cpp
+@@ -6,27 +6,44 @@
+ namespace AudioDsp
+ {
+ 
+-// A speed change bigger than this drops a pending lag search, as a pitch change does (PitchShifter's
+-// SEARCH_KEEP_RATIO): the drift it was planned for has moved too far
+-static constexpr double SEARCH_KEEP_SPEED = 0.1;
+-
+ template <Sample T>
+ double TimeStretcher<T>::GetAutoWindowMs(double speed)
+ {
+ 	double octaves = std::min(1.0, std::fabs(std::log2(speed)));
+ 
+-	// Whole ms, so a speed slider moving a little doesn't change the window (and drop a search) every block
+ 	return std::round(AUTO_WINDOW_MS + (AUTO_WINDOW_OCTAVE_MS - AUTO_WINDOW_MS) * octaves);
+ }
+ 
+ template <Sample T>
+ void TimeStretcher<T>::Init(double sampleRate)
+ {
+-	if (autoWindow || (engine.windowMs <= 0))
+-		engine.windowMs = GetAutoWindowMs(engine.speed);
++	rbSampleRate = sampleRate;
++	engine.sampleRate = sampleRate;
++	engine.windowMs = autoWindow ? GetAutoWindowMs(engine.speed) : engine.windowMs;
+ 
+-	engine.InitEngine(sampleRate, MAX_WINDOW_MS, SEARCH_LEAD_MS);
++	for (size_t ch = 0; ch < MAX_CHANNELS; ch++)
++	{
++		rbIn[ch].assign(RB_CHUNK, 0.0f);
++		rbOut[ch].assign(RB_CHUNK, 0.0f);
++		rbInPtrs[ch] = rbIn[ch].data();
++		rbOutPtrs[ch] = rbOut[ch].data();
++	}
+ 
++	const int options =
++		RubberBand::RubberBandStretcher::OptionProcessRealTime |
++		RubberBand::RubberBandStretcher::OptionEngineFaster |
++		RubberBand::RubberBandStretcher::OptionChannelsTogether |
++		RubberBand::RubberBandStretcher::OptionTransientsCrisp;
++
++	rbActiveChannels = MAX_CHANNELS;
++	rb = std::make_unique<RubberBand::RubberBandStretcher>(
++		(size_t)std::llround(sampleRate),
++		rbActiveChannels,
++		options,
++		1.0 / engine.speed,
++		std::pow(2.0, (double)rbSemitones / 12.0));
++
++	rb->setMaxProcessSize(RB_CHUNK);
+ 	SetPosition(0.0);
+ }
+ 
+@@ -38,81 +55,58 @@ void TimeStretcher<T>::SetSpeed(double newSpeed)
+ 	if (newSpeed == engine.speed)
+ 		return;
+ 
+-	// Which way the tap drifts against the head: a flip, or a big change, voids a pending search (see
+-	// PitchShifter::SetSemitones())
+-	auto direction = [this](double s) { return (engine.ratio > s) ? 1 : ((engine.ratio < s) ? -1 : 0); };
+-
+-	if ((direction(newSpeed) != direction(engine.speed)) || (std::fabs(newSpeed - engine.speed) > SEARCH_KEEP_SPEED))
+-		engine.search = typename PitchShifter<T>::Search();
+-
+ 	engine.speed = newSpeed;
+ 
+-	if (engine.sampleRate > 0)
+-		engine.UpdateFadeRange();
+-
+ 	if (autoWindow)
+-		ApplyWindowMs(GetAutoWindowMs(newSpeed));
++		engine.windowMs = GetAutoWindowMs(newSpeed);
++
++	if (rb)
++		rb->setTimeRatio(1.0 / newSpeed);
+ }
+ 
+ template <Sample T>
+ void TimeStretcher<T>::SetSemitones(float semitones)
+ {
+-	engine.SetSemitones(semitones);
++	if (semitones == rbSemitones)
++		return;
++
++	rbSemitones = semitones;
++
++	if (rb)
++		rb->setPitchScale(std::pow(2.0, (double)rbSemitones / 12.0));
+ }
+ 
+ template <Sample T>
+ void TimeStretcher<T>::SetWindowMs(double newWindowMs)
+ {
+ 	autoWindow = (newWindowMs <= 0);
+-
+ 	ApplyWindowMs(autoWindow ? GetAutoWindowMs(engine.speed) : newWindowMs);
+ }
+ 
+ template <Sample T>
+ void TimeStretcher<T>::ApplyWindowMs(double newWindowMs)
+ {
+-	newWindowMs = std::clamp(newWindowMs, MIN_WINDOW_MS, MAX_WINDOW_MS);
+-
+-	if (newWindowMs == engine.windowMs)
+-		return;
+-
+-	engine.windowMs = newWindowMs;
+-
+-	// As PitchShifter::SetWindow(): a tap now past the window splices back in, and a pending search is dropped
+-	if (engine.sampleRate > 0)
+-		engine.ApplyWindow();
+-
+-	engine.search = typename PitchShifter<T>::Search();
++	engine.windowMs = std::clamp(newWindowMs, MIN_WINDOW_MS, MAX_WINDOW_MS);
+ }
+ 
+ template <Sample T>
+ void TimeStretcher<T>::SetPosition(double frame)
+ {
+ 	seekFrame = std::max(0.0, frame);
++	heardFrame = seekFrame;
+ 	seekPending = true;
+ }
+ 
+ template <Sample T>
+ double TimeStretcher<T>::GetAttackDelay() const
+ {
+-	// Run()'s landing range, at the current speed and ratio
+-	double drift = std::fabs(engine.speed - engine.ratio);
+-	double leadDrift = drift * (engine.searchLeadNow + 4);
+-	int leadDriftI = (int)std::ceil(leadDrift);
+-	int fadeDrift = (int)std::ceil(drift * ((engine.ratio > engine.speed) ? engine.fadeHi : engine.fadeMinLen));
+-	int landLo = (engine.ratio > engine.speed) ?
+-		std::min(engine.LowGuard(engine.speed) + fadeDrift + leadDriftI + 2, engine.dMax) : engine.dMin;
+-
+-	return landLo + (engine.onsetSpan * 0.5);
++	return rb ? (double)rb->getPreferredStartPad() * engine.speed : 0.0;
+ }
+ 
+ template <Sample T>
+ double TimeStretcher<T>::GetPosition() const
+ {
+-	if (seekPending)
+-		return seekFrame;
+-
+-	return (engine.head - (double)ORIGIN) - GetAttackDelay();
++	return seekPending ? seekFrame : heardFrame;
+ }
+ 
+ template <Sample T>
+@@ -121,54 +115,137 @@ size_t TimeStretcher<T>::Process(ChannelView<const T> source, ChannelView<T> out
+ 	size_t numChannels = std::min({ source.GetNumChannels(), output.GetNumChannels(), MAX_CHANNELS });
+ 	size_t count = output.GetNumFrames();
+ 
+-	for (size_t ch = numChannels; ch < output.GetNumChannels(); ch++)
++	for (size_t ch = 0; ch < output.GetNumChannels(); ch++)
+ 		std::fill_n(output.GetChannel(ch).data(), count, T(0));
+ 
+-	if ((engine.sampleRate <= 0) || (numChannels == 0) || (count == 0))
++	if (!rb || (rbSampleRate <= 0.0) || (numChannels == 0) || (count == 0))
++		return 0;
++
++	size_t sourceFrames = source.GetNumFrames();
++
++	if (seekPending)
+ 	{
+-		for (size_t ch = 0; ch < numChannels; ch++)
+-			std::fill_n(output.GetChannel(ch).data(), count, T(0));
++		rb->reset();
++		rb->setTimeRatio(1.0 / engine.speed);
++		rb->setPitchScale(std::pow(2.0, (double)rbSemitones / 12.0));
+ 
+-		return 0;
++		sourceCursor = std::floor(seekFrame);
++		heardFrame = seekFrame;
++		startPadRemaining = (int64_t)rb->getStartDelay();
++
++		size_t padLeft = rb->getPreferredStartPad();
++
++		while (padLeft > 0)
++		{
++			size_t n = std::min(padLeft, RB_CHUNK);
++
++			for (size_t ch = 0; ch < rbActiveChannels; ch++)
++				std::fill_n(rbIn[ch].data(), n, 0.0f);
++
++			rb->process(rbInPtrs.data(), n, false);
++			padLeft -= n;
++		}
++
++		seekPending = false;
+ 	}
+ 
+-	const T* input[MAX_CHANNELS];
+-	T* out[MAX_CHANNELS];
++	int64_t cursorFrame = (int64_t)std::llround(sourceCursor);
++
++	auto feedChunk = [&](size_t frames, bool isFinal)
++	{
++		for (size_t ch = 0; ch < rbActiveChannels; ch++)
++		{
++			size_t srcCh = std::min(ch, numChannels - 1);
++			const T* src = source.GetChannel(srcCh).data();
++
++			for (size_t i = 0; i < frames; i++)
++			{
++				int64_t idx = cursorFrame + (int64_t)i;
++				rbIn[ch][i] = ((idx >= 0) && (idx < (int64_t)sourceFrames)) ? (float)src[idx] : 0.0f;
++			}
++		}
++
++		rb->process(rbInPtrs.data(), frames, isFinal);
++		cursorFrame += (int64_t)frames;
++		sourceCursor = (double)cursorFrame;
++	};
++
++	auto ensureAvailable = [&]() -> int
++	{
++		for (int guard = 0; guard < 32; guard++)
++		{
++			int avail = rb->available();
++
++			if (avail != 0)
++				return avail;
++
++			size_t needed = rb->getSamplesRequired();
++
++			if (needed == 0)
++				needed = 256;
+ 
+-	for (size_t ch = 0; ch < numChannels; ch++)
++			while (needed > 0)
++			{
++				size_t n = std::min(needed, RB_CHUNK);
++				bool atEnd = (cursorFrame + (int64_t)n) >= (int64_t)sourceFrames;
++				feedChunk(n, atEnd);
++				needed -= n;
++			}
++		}
++
++		return rb->available();
++	};
++
++	while (startPadRemaining > 0)
+ 	{
+-		input[ch] = source.GetChannel(ch).data();
+-		out[ch] = output.GetChannel(ch).data();
++		int avail = ensureAvailable();
++
++		if (avail <= 0)
++			break;
++
++		size_t drop = std::min({ (size_t)avail, (size_t)startPadRemaining, RB_CHUNK });
++		size_t got = rb->retrieve(rbOutPtrs.data(), drop);
++
++		if (got == 0)
++			break;
++
++		startPadRemaining -= (int64_t)got;
+ 	}
+ 
+-	size_t sourceFrames = source.GetNumFrames();
++	size_t done = 0;
++	size_t produced = 0;
+ 
+-	if (seekPending)
++	while (done < count)
+ 	{
+-		// Start over at the frame: the history behind it written (what the lag searches and the detector look back
+-		// on), the head the floor delay ahead of it, the tap on it
+-		int64_t start = (int64_t)std::floor(seekFrame);
+-		int history = engine.dMax + engine.corrLen + engine.fadeMaxLen + 64;
++		int avail = ensureAvailable();
++
++		if (avail <= 0)
++			break;
+ 
+-		engine.written = ORIGIN + start - history;
+-		engine.ResetState();
++		size_t take = std::min({ count - done, (size_t)avail, RB_CHUNK });
++		size_t got = rb->retrieve(rbOutPtrs.data(), take);
+ 
+-		engine.origin = ORIGIN;
+-		engine.head = (double)ORIGIN + seekFrame + engine.dMin;
++		if (got == 0)
++			break;
+ 
+-		// The detector only looks back over its history cells (50 ms): the frames before them just fill the rings
+-		int64_t detectFrom = (int64_t)std::floor(engine.head) - (int64_t)(engine.sampleRate * 0.06);
++		for (size_t ch = 0; ch < numChannels; ch++)
++		{
++			T* dst = output.GetChannel(ch).data() + done;
+ 
+-		while (engine.written <= (int64_t)std::floor(engine.head))
+-			engine.WriteSourceFrame(input, sourceFrames, numChannels, engine.written >= detectFrom);
++			for (size_t i = 0; i < got; i++)
++				dst[i] = (T)rbOut[ch][i];
++		}
+ 
+-		engine.rA = engine.rB = (double)ORIGIN + seekFrame;
+-		engine.lastOnset = engine.written - 1;
++		double nextFrame = heardFrame + (double)got * engine.speed;
+ 
+-		seekPending = false;
++		if (heardFrame < (double)sourceFrames)
++			produced = done + got;
++
++		heardFrame = nextFrame;
++		done += got;
+ 	}
+ 
+-	return engine.template Run<true>(input, sourceFrames, out, numChannels, count);
++	return produced;
+ }
+ 
+ template class TimeStretcher<float>;
+diff --git a/AudioDsp/TimeStretcher.h b/AudioDsp/TimeStretcher.h
+index 6f1640b..7ff3ccf 100644
+--- a/AudioDsp/TimeStretcher.h
++++ b/AudioDsp/TimeStretcher.h
+@@ -1,25 +1,11 @@
+ #pragma once
+ 
+-// Time stretching and pitch shifting of a recording, together or apart: plays a source (a whole song in memory) at a
+-// speed, with a pitch shift, in real time.
+-//
+-// The engine is PitchShifter's (see PitchShifter.h), run on a recording: its write head advances through the source at
+-// the speed, and its read tap at the pitch ratio. The delay between them drifts at their difference, and the tap
+-// splices back across the window where the waveform matches best, crossfading. So speed 0.5 at pitch 0 splices as
+-// often as pitch +12 at speed 1, and a speed and a pitch that agree (0.5 and -12 semitones) never splice: that is
+-// tape. Pick attacks re-sync the tap to the front of the window, so they land on time whatever the drift.
+-//
+-// The window trades two artifacts. Each splice jumps by up to the window, so a long one makes the beat's timing wander
+-// and snap back (jittery: 100 ms is, on pitch shifts of songs); a short one splices more often, which at slow speeds
+-// gets grainy (30 ms splices 22 times a second at 0.5x). So by default it follows the speed (GetAutoWindowMs()): the
+-// live shifter's 30 ms at speed 1, longer as the speed moves away from it. SetWindowMs() fixes one instead.
+-//
+-// GetPosition() is the source frame being heard, as attacks land: the head less the onset latency, smooth (it doesn't
+-// jump at a splice), for following the music (a chart's notes) against the audio.
+-//
+-// Process() never allocates; Init() does. Calls are from the audio thread, Init() aside.
+-
++#include <array>
+ #include <cstddef>
++#include <memory>
++#include <vector>
++
++#include <rubberband/RubberBandStretcher.h>
+ 
+ #include "Sample.h"
+ #include "ChannelView.h"
+@@ -40,19 +26,13 @@ public:
+ 	static constexpr double MIN_WINDOW_MS = 20.0;
+ 	static constexpr double MAX_WINDOW_MS = 250.0;
+ 
+-	// The automatic window: at speed 1 (any pitch), and at half or double speed (in between, in proportion to how far
+-	// the speed is from 1 in octaves; beyond, held)
+ 	static constexpr double AUTO_WINDOW_MS = 30.0;
+ 	static constexpr double AUTO_WINDOW_OCTAVE_MS = 60.0;
+ 
+ 	static double GetAutoWindowMs(double speed);
+ 
+-	// Allocates the buffers (for the longest window) and goes to the source's start
+ 	void Init(double sampleRate);
+ 
+-	// Each setter early-outs when the value is unchanged, so they can be called every block. The speed is clamped to
+-	// MIN_SPEED..MAX_SPEED and the window to MIN_WINDOW_MS..MAX_WINDOW_MS; a window of 0 is the automatic one (the
+-	// default).
+ 	void SetSpeed(double speed);
+ 	void SetSemitones(float semitones);
+ 	void SetWindowMs(double windowMs);
+@@ -67,36 +47,36 @@ public:
+ 		return engine.speed;
+ 	}
+ 
+-	// Goes to a source frame: the next Process() starts there, from silence
+ 	void SetPosition(double frame);
+-
+-	// The source frame being heard (see above)
+ 	double GetPosition() const;
+ 
+-	// Plays the source onward into output (the channels both have, up to MAX_CHANNELS; others are cleared). The source
+-	// is the whole recording, the same one every call (it may be filling in as it decodes; past its end is silence).
+-	// Returns the frames played from inside the source: less than the output's when it reaches the end.
+ 	size_t Process(ChannelView<const T> source, ChannelView<T> output);
+ 
+ private:
+-	// The drift search runs over this lead: a long window searches more candidates per splice, so it spreads them
+-	// further (the live shifter's 4 ms suits its 20-60 ms windows)
+ 	static constexpr double SEARCH_LEAD_MS = 20.0;
+-
+-	// The source's first frame, in the engine's absolute frames: far enough on that the frames before it (the history
+-	// a seek writes) aren't negative
+ 	static constexpr int64_t ORIGIN = (int64_t)1 << 24;
++	static constexpr size_t RB_CHUNK = 2048;
+ 
+-	// The delay at which attacks land: the front of the landing range, plus half the onset span
+ 	double GetAttackDelay() const;
+-
+-	// The engine's window, if it differs (a pending search is dropped)
+ 	void ApplyWindowMs(double windowMs);
+ 
+ 	PitchShifter<T> engine;
+ 	bool autoWindow = true;
+ 	bool seekPending = true;
+ 	double seekFrame = 0.0;
++
++	std::unique_ptr<RubberBand::RubberBandStretcher> rb;
++	double rbSampleRate = 0.0;
++	float rbSemitones = 0.0f;
++	size_t rbActiveChannels = MAX_CHANNELS;
++	double sourceCursor = 0.0;
++	double heardFrame = 0.0;
++	int64_t startPadRemaining = 0;
++
++	std::array<std::vector<float>, MAX_CHANNELS> rbIn;
++	std::array<std::vector<float>, MAX_CHANNELS> rbOut;
++	std::array<float*, MAX_CHANNELS> rbInPtrs {};
++	std::array<float*, MAX_CHANNELS> rbOutPtrs {};
+ };
+ 
+ extern template class TimeStretcher<float>;
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 9442ac0..492fbfa 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1,7 +1,27 @@
+-cmake_minimum_required(VERSION 3.10)
++cmake_minimum_required(VERSION 3.14)
+ 
+ project(AudioDsp VERSION 0.1.0 LANGUAGES C CXX)
+ 
++include(FetchContent)
++FetchContent_Declare(
++	rubberband
++	URL https://github.com/breakfastquay/rubberband/archive/v4.0.0/rubberband-4.0.0.tar.gz
++	DOWNLOAD_EXTRACT_TIMESTAMP TRUE
++)
++FetchContent_MakeAvailable(rubberband)
++
++add_library(rubberband_static STATIC
++	"${rubberband_SOURCE_DIR}/single/RubberBandSingle.cpp"
++)
++target_include_directories(rubberband_static PUBLIC "${rubberband_SOURCE_DIR}")
++target_compile_definitions(rubberband_static
++	PUBLIC RUBBERBAND_STATIC
++	PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN
++)
++if(MSVC)
++	target_compile_options(rubberband_static PRIVATE /O2 /wd4244 /wd4267 /wd4996)
++endif()
++
+ # The C API (CAPI/) for C# and other languages: shared libraries, one per instruction set on x64. On by default when
+ # AudioDsp is built on its own, off when another project includes it.
+ if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
+diff --git a/build/.gitignore b/build/.gitignore
+deleted file mode 100644
+index 86d0cb2..0000000
+--- a/build/.gitignore
++++ /dev/null
+@@ -1,4 +0,0 @@
+-# Ignore everything in this directory
+-*
+-# Except this file
+-!.gitignore
+\ No newline at end of file
+-- 
+2.43.0.windows.1
+

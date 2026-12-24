@@ -38,13 +38,21 @@ namespace ChartPlayer
         {
             try
             {
-                if (oggPath.EndsWith(".ogg", StringComparison.InvariantCultureIgnoreCase))
+                if (oggPath.EndsWith(".ogg", StringComparison.InvariantCultureIgnoreCase) ||
+                    oggPath.EndsWith(".flac", StringComparison.InvariantCultureIgnoreCase))
                 {
                     decoders.Add(new AudioDecoder(oggPath));
                 }
                 else
                 {
-                    foreach (string ogg in Directory.GetFiles(oggPath, "*.ogg"))
+                    // When both an .ogg and a .flac exist for the same stem, prefer the .flac.
+                    var candidateFiles = Directory.GetFiles(oggPath, "*.ogg")
+                        .Concat(Directory.GetFiles(oggPath, "*.flac"))
+                        .GroupBy(f => Path.GetFileNameWithoutExtension(f), StringComparer.OrdinalIgnoreCase)
+                        .Select(g => g.OrderByDescending(f => Path.GetExtension(f).Equals(".flac", StringComparison.InvariantCultureIgnoreCase) ? 1 : 0).First())
+                        .ToList();
+
+                    foreach (string ogg in candidateFiles)
                     {
                         bool exclude = false;
 

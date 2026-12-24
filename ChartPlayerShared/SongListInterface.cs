@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using UILayout;
+using System.Drawing;
 using SongFormat;
 using System.Text.RegularExpressions;
 using System.IO;
@@ -10,12 +11,19 @@ using System.Collections.Concurrent;
 
 namespace ChartPlayer
 {
-    public class SongListDisplay : HorizontalStack, IPopup, IMidiHandler
+
+    public class SongListDisplay : VerticalStack, IPopup, IMidiHandler
     {
         public Action CloseAction { get; set; }
         public ESongInstrumentType CurrentInstrument { get; private set; } = ESongInstrumentType.LeadGuitar;
 
         public MultiColumnItemDisplay<SongIndexEntry> SongList { get; private set; }
+        TextBlock songCountText;
+        DropDown<string> sortDropdown;
+        DropDown<string> instrumentSelect;
+        DropDown<string> filterSelect;
+        DropDown<string> tuningSelect;
+        DropDown<string> tagSelect;
 
         SongIndexEntry selectedSong;
 
@@ -31,26 +39,244 @@ namespace ChartPlayer
         TextToggleButton songFavoriteButton;
         HorizontalStack tagStack;
         HorizontalStack arrangementStack;
-        DialogInputStack buttonInputStack;
-        List<(ESongInstrumentType Type, TextButton Button)> instrumentButtons = new List<(ESongInstrumentType, TextButton)>();
-        HorizontalStack filterStack;
-        TextToggleButton globalTagButton;
-        TextButton filterButton;
+        DialogInputStack headerInputStack;
+        TextBox searchBox;
+        string currentSearchText = "";
+        string currentFilterMode = "All";
+        string currentTagMode = "TagCurrent";
+        string currentTuning = null;
         Frame bottomInterface;
-        string currentFilterTag = null;
+        bool filterByInstrument = true;
+        Dictionary<string, UIImage> albumImageCache = new Dictionary<string, UIImage>();
+        TunerInterface songTuner;
+        Frame tunerCorner;
+        DateTime lastTunerUpdate = DateTime.MinValue;
+        SongDetailsDialog activeDetailsDialog;
+        void ShowSongTuner(SongIndexEntry song, SongDetailsDialog dialog)
+        {
+            bool isBass = (CurrentInstrument == ESongInstrumentType.BassGuitar);
+            bool isTunable = isBass ||
+                (CurrentInstrument == ESongInstrumentType.LeadGuitar) ||
+                (CurrentInstrument == ESongInstrumentType.RhythmGuitar);
+
+            if (!isTunable)
+            {
+                if (tunerCorner != null)
+                    tunerCorner.Visible = false;
+                return;
+            }
+
+            SongData data = songIndex.GetSongData(song);
+            SongInstrumentPart part = data?.InstrumentParts?
+                .FirstOrDefault(p => p.InstrumentType == CurrentInstrument);
+
+            if (part?.Tuning == null)
+            {
+                if (tunerCorner != null)
+                    tunerCorner.Visible = false;
+                return;
+            }
+
+            if (songTuner == null)
+            {
+                songTuner = new TunerInterface();
+                tunerCorner = new Frame
+                {
+                    HorizontalAlignment = EHorizontalAlignment.Left,
+                    VerticalAlignment = EVerticalAlignment.Bottom,
+                    Padding = new LayoutPadding(16, 16),
+                    Content = songTuner
+                };
+            }
+
+            // Detach from any previous dialog instance before attaching to the new one
+            if (activeDetailsDialog != null && activeDetailsDialog != dialog)
+            {
+                activeDetailsDialog.Children.Remove(tunerCorner);
+            }
+
+            activeDetailsDialog = dialog;
+            tunerCorner.Visible = true;
+            if (!dialog.Children.Contains(tunerCorner))
+            {
+                dialog.Children.Add(tunerCorner);
+            }
+            dialog.TunerCorner = tunerCorner;
+
+            lastTunerUpdate = DateTime.MinValue;
+            songTuner.SetSongTuning(
+                part.Tuning.StringSemitoneOffsets,
+                (float)data.A440CentsOffset,
+                userSemitoneOffset: 0,
+                isBass: isBass);
+            songTuner.SetSongTuning(
+            part.Tuning.StringSemitoneOffsets,
+            (float)data.A440CentsOffset,
+            userSemitoneOffset: 0,
+            isBass: isBass);
+        }
+
+        void CloseSongTuner()
+        {
+            StopPreviewDetector();
+            if (songTuner != null)
+            {
+                songTuner = null;
+            }
+        }
+
+        NoteDetector previewNoteDetector;
+        public static NoteDetector SongListNoteDetector { get; private set; }
+        Thread previewDetectThread;
+
+        void EnsureSongListDetector(bool isBass)
+        {
+            if (FretPlayerScene3D.ActiveNoteDetector != null)
+                return;
+
+            if (SongListNoteDetector == null)
+            {
+                var detector = new NoteDetector((int)ChartPlayerGame.Instance.Plugin.Host.SampleRate)
+                {
+                    MaxFrequency = isBass ? 330 : 2637
+                };
+                SongListNoteDetector = detector;
+                previewDetectThread = new Thread(new ThreadStart(detector.Run))
+                {
+                    Name = "SongListNoteDetect"
+                };
+                previewDetectThread.Start();
+            }
+
+            SongListNoteDetector.MaxFrequency = isBass ? 330 : 2637;
+        }
+
+        DateTime lastPitchDebugLog = DateTime.MinValue;
+        float GetCurrentPitchHz(bool isBass)
+        {
+            NoteDetector detector = FretPlayerScene3D.ActiveNoteDetector ?? SongListNoteDetector;
+            if (detector == null)
+            {
+                EnsureSongListDetector(isBass);
+                detector = SongListNoteDetector;
+            }
+
+            if (detector == null)
+                return 0f;
+
+            detector.MaxFrequency = isBass ? 330 : 2637;
+            return detector.CurrentPitch;
+        }
+
+
+        void StopPreviewDetector()
+        {
+            NoteDetector detector = SongListNoteDetector;
+            SongListNoteDetector = null;
+
+            if (detector != null)
+            {
+                detector.Stop();
+            }
+            if (previewNoteDetector != null)
+            {
+                previewNoteDetector.Stop();
+                previewDetectThread?.Join();
+                previewNoteDetector = null;
+                previewDetectThread = null;
+            }
+        }
+
 
         public SongListDisplay()
         {
             HorizontalAlignment = EHorizontalAlignment.Stretch;
             VerticalAlignment = EVerticalAlignment.Stretch;
 
-            SongList = new MultiColumnItemDisplay<SongIndexEntry>(UIColor.Black);
+            HorizontalStack header = new HorizontalStack
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                VerticalAlignment = EVerticalAlignment.Top,
+                DesiredHeight = 42,
+                Padding = new LayoutPadding(12, 6),
+                ChildSpacing = 10,
+                BackgroundColor = ChartPlayerGame.PanelBackgroundColorDarkest
+            };
+            Children.Add(header);
+
+            HorizontalStack buttonStack = new HorizontalStack
+            {
+                VerticalAlignment = EVerticalAlignment.Center,
+                Padding = new LayoutPadding(0, 5),
+                ChildSpacing = 2
+            };
+
+            headerInputStack = new DialogInputStack(this, buttonStack);
+            
+            headerInputStack.AddInput(new DialogInput { Text = "ReScan", Action = delegate { SongPlayerInterface.Instance.RescanSongIndex(); } });
+            headerInputStack.AddInput(new DialogInput
+            {
+                Text = "?",
+                Action = delegate
+                {
+                    Layout.Current.ShowPopup(new HelpDialog(
+                        new HelpSection("Choosing a song")
+                            .Add("Click", "Select (again to play)")
+                            .Add("Enter", "Play")
+                            .Add("Play", "Play that arrangement")
+                            .Add("Lead ... Keys", "Songs for that instrument")
+                            .Add("ReScan", "Find new songs"),
+                        new HelpSection("Moving through the list")
+                            .Add("Drag, wheel", "Scroll")
+                            .Add("Up / Down", "Previous / next")
+                            .Add("PgUp / PgDn", "Page up / down")
+                            .Add("Home / End", "First / last")
+                            .Add("Tom 1 / Tom 2", "Page up / down (drums)")
+                            .Add("Column title", "Sort (again to reverse)"),
+                        new HelpSection("Columns")
+                            .Add("Parts", "Instruments in the song")
+                            .Add("Diff, Plays", "For this instrument")
+                            .Add("Tuning", "C2: capo 2. *: not A440"),
+                        new HelpSection("Favorites and tags")
+                            .Add("* or Shift+8", "Favorite on / off")
+                            .Add("+Tag", "Add a tag")
+                            .Add("Tag", "Click to remove")
+                            .Add("Filter", "Favorites or a tag only")
+                            .Add("Instrument", "This instrument's tags, or all")));
+                }
+            });
+            header.Children.Add(buttonStack);
+
+            header.Children.Add(new TextBlock("Songs")
+            {
+                VerticalAlignment = EVerticalAlignment.Center,
+                TextColor = ChartPlayerGame.PanelForegroundColor
+            });
+            header.Children.Add(songCountText = new TextBlock("0 songs")
+            {
+                VerticalAlignment = EVerticalAlignment.Center,
+                TextColor = new UIColor(160, 170, 190)
+            });
+            header.Children.Add(new UIElement { HorizontalAlignment = EHorizontalAlignment.Stretch });
+
+            header.Children.Add(sortDropdown = CreateSortDropdown());
+
+            SongList = new MultiColumnItemDisplay<SongIndexEntry>(ChartPlayerGame.PanelBackgroundColorDark);
 
             Children.Add(SongList);
 
             SongList.ListDisplay.SelectAction = SongSelected;
 
-            ItemDisplayColum<SongIndexEntry> titleColumn = new ItemDisplayColum<SongIndexEntry> { DisplayName = "Title", PropertyName = "SongName" };
+            ItemDisplayColum<SongIndexEntry> titleColumn = new ItemDisplayColum<SongIndexEntry>
+            {
+                DisplayName = "Album - Song",
+                PropertyName = "SongName",
+                ValueFunc = delegate (SongIndexEntry entry)
+                {
+                    return string.IsNullOrWhiteSpace(entry.AlbumName) ? entry.SongName : entry.AlbumName + " - " + entry.SongName;
+                },
+                SortValueFunc = delegate (SongIndexEntry entry) { return entry.SongName ?? ""; }
+            };
             ItemDisplayColum<SongIndexEntry> artistColumn = new ItemDisplayColum<SongIndexEntry> { DisplayName = "Artist", PropertyName = "ArtistName", SecondarySortColumn = titleColumn };
 
             SongList.AddColumn(titleColumn);
@@ -60,13 +286,6 @@ namespace ChartPlayer
                 DisplayName = "Parts",
                 PropertyName = "Arrangements",
                 RequestedDisplayWidth = 80,
-                SecondarySortColumn = artistColumn
-            });
-            SongList.AddColumn(new ItemDisplayColum<SongIndexEntry>
-            {
-                DisplayName = "Diff",
-                ValueFunc = delegate (SongIndexEntry entry) { return entry.SongDifficulty[(int)CurrentInstrument].ToString("0.0"); },
-                RequestedDisplayWidth = 40,
                 SecondarySortColumn = artistColumn
             });
             SongList.AddColumn(new ItemDisplayColum<SongIndexEntry>
@@ -83,6 +302,13 @@ namespace ChartPlayer
                 ValueFunc = delegate (SongIndexEntry entry) { return (entry.Stats[(int)CurrentInstrument] == null) ? 0 : entry.Stats[(int)CurrentInstrument].NumPlays; },
                 RequestedDisplayWidth = 50,
                 StartReversed = true,
+                SecondarySortColumn = artistColumn
+            });
+            SongList.AddColumn(new ItemDisplayColum<SongIndexEntry>
+            {
+                DisplayName = "Favorite",
+                ValueFunc = delegate (SongIndexEntry entry) { return entry.HasTag("*", CurrentInstrument) ? "♥" : ""; },
+                RequestedDisplayWidth = 45,
                 SecondarySortColumn = artistColumn
             });
             SongList.AddColumn(new ItemDisplayColum<SongIndexEntry>
@@ -106,6 +332,10 @@ namespace ChartPlayer
                 RequestedDisplayWidth = width,
                 SecondarySortColumn = artistColumn
             });
+
+            SongList.ShowColumnHeaders = false;
+            SongList.ListDisplay.FontScale = 2.8f;
+            SongList.ListDisplay.ItemDisplayAction = DrawSongCard;
 
             bottomInterface = new Frame
             {
@@ -171,99 +401,111 @@ namespace ChartPlayer
             arrangementStack = new HorizontalStack { ChildSpacing = 2 };
             songInfoStack.Children.Add(arrangementStack);
 
-            HorizontalStack buttonStack = new HorizontalStack
+            // Bottom bar (mockup): instrument select, search, filter select, tuning select, tag select
+            HorizontalStack bottomBar = new HorizontalStack
             {
                 HorizontalAlignment = EHorizontalAlignment.Stretch,
-                VerticalAlignment = EVerticalAlignment.Bottom,
-                Padding = new LayoutPadding(0, 5),
-                ChildSpacing = 2
+                VerticalAlignment = EVerticalAlignment.Center,
+                ChildSpacing = 6
             };
+            bottomStack.Children.Add(bottomBar);
 
-            buttonInputStack = new DialogInputStack(this, buttonStack);
-            bottomStack.Children.Add(buttonInputStack);
-
-            // The instruments: the current one's button stays on
-            AddInstrumentButton(buttonStack, "Lead", ESongInstrumentType.LeadGuitar);
-            AddInstrumentButton(buttonStack, "Rhythm", ESongInstrumentType.RhythmGuitar);
-            AddInstrumentButton(buttonStack, "Bass", ESongInstrumentType.BassGuitar);
-            AddInstrumentButton(buttonStack, "Drums", ESongInstrumentType.Drums);
-            AddInstrumentButton(buttonStack, "Keys", ESongInstrumentType.Keys);
-
-            UpdateInstrumentButtons();
-
-            buttonInputStack.AddInput(new DialogInput { Text = "ReScan", Action = delegate { SongPlayerInterface.Instance.RescanSongIndex(); } });
-            buttonInputStack.AddInput(new DialogInput
+            // Instrument select: All Instruments, Guitar, Rhythm, Bass, Drums, Keys, Vocals
+            instrumentSelect = new DropDown<string>();
+            List<(string, string)> instrumentItems = new List<(string, string)>
             {
-                Text = "?",
-                Action = delegate
+                ("All Instruments", "All"),
+                ("Guitar", "Guitar"),
+                ("Rhythm", "Rhythm"),
+                ("Bass", "Bass"),
+                ("Drums", "Drums"),
+                ("Keys", "Keys"),
+                ("Vocals", "Vocals")
+            };
+            instrumentSelect.SetItems(instrumentItems, 0);
+            instrumentSelect.SelectAction = delegate
+            {
+                string value = instrumentSelect.Value;
+
+                if (value == "All")
                 {
-                    Layout.Current.ShowPopup(new HelpDialog(
-                        new HelpSection("Choosing a song")
-                            .Add("Click", "Select (again to play)")
-                            .Add("Enter", "Play")
-                            .Add("Play", "Play that arrangement")
-                            .Add("Lead ... Keys", "Songs for that instrument")
-                            .Add("ReScan", "Find new songs"),
-                        new HelpSection("Moving through the list")
-                            .Add("Drag, wheel", "Scroll")
-                            .Add("Up / Down", "Previous / next")
-                            .Add("PgUp / PgDn", "Page up / down")
-                            .Add("Home / End", "First / last")
-                            .Add("Tom 1 / Tom 2", "Page up / down (drums)")
-                            .Add("Column title", "Sort (again to reverse)"),
-                        new HelpSection("Columns")
-                            .Add("Parts", "Instruments in the song")
-                            .Add("Diff, Plays", "For this instrument")
-                            .Add("Tuning", "C2: capo 2. *: not A440"),
-                        new HelpSection("Favorites and tags")
-                            .Add("* or Shift+8", "Favorite on / off")
-                            .Add("+Tag", "Add a tag")
-                            .Add("Tag", "Click to remove")
-                            .Add("Filter", "Favorites or a tag only")
-                            .Add("Instrument", "This instrument's tags, or all")));
+                    filterByInstrument = false;
                 }
-            });
-            buttonInputStack.AddInput(new DialogInput { Text = "Close", Action = Close });
+                else
+                {
+                    switch (value)
+                    {
+                        case "Guitar": CurrentInstrument = ESongInstrumentType.LeadGuitar; break;
+                        case "Rhythm": CurrentInstrument = ESongInstrumentType.RhythmGuitar; break;
+                        case "Bass": CurrentInstrument = ESongInstrumentType.BassGuitar; break;
+                        case "Drums": CurrentInstrument = ESongInstrumentType.Drums; break;
+                        case "Keys": CurrentInstrument = ESongInstrumentType.Keys; break;
+                        case "Vocals": CurrentInstrument = ESongInstrumentType.Vocals; break;
+                    }
 
-            bottomStack.Children.Add(new UIElement { HorizontalAlignment = EHorizontalAlignment.Stretch });
+                    filterByInstrument = true;
+                }
 
-            filterStack = new HorizontalStack
-            {
-                HorizontalAlignment = EHorizontalAlignment.Right,
-                VerticalAlignment = EVerticalAlignment.Top,
-                Padding = new LayoutPadding(0, 5),
-                ChildSpacing = 2
+                SetCurrentSongs();
             };
+            bottomBar.Children.Add(instrumentSelect);
 
-            bottomStack.Children.Add(filterStack);
-
-            filterStack.Children.Add(new TextBlock("Filter:")
-            {
-                VerticalAlignment = EVerticalAlignment.Center
-            });
-
-            filterStack.Children.Add(filterButton = new TextButton("All")
-            {
-                VerticalAlignment = EVerticalAlignment.Center
-            });
-
-            filterStack.Children.Add(new TextBlock(" Instrument: ") { VerticalAlignment = EVerticalAlignment.Center });
-
-            // A choice of two, not on or off: no highlight
-            globalTagButton = new TextToggleButton("Current", "All", highlightOn: false)
+            searchBox = new TextBox(64)
             {
                 VerticalAlignment = EVerticalAlignment.Center,
-                PressAction = delegate
-                {
-                    // "Current" and "All" differ in width
-                    bottomInterface.UpdateContentLayout();
-
-                    SetCurrentSongs();
-                }
+                DesiredWidth = 140
             };
-            filterStack.Children.Add(globalTagButton);
+            bottomBar.Children.Add(searchBox);
 
-            SongList.SetSortColumn("Artist");
+            // Filter select: All, Favorites, Song, Artist, Album
+            filterSelect = new DropDown<string>();
+            List<(string, string)> filterItems = new List<(string, string)>
+            {
+                ("All", "All"),
+                ("Favorites", "Favorites"),
+                ("Song", "Song"),
+                ("Artist", "Artist"),
+                ("Album", "Album")
+            };
+            filterSelect.SetItems(filterItems, 0);
+            filterSelect.SelectAction = delegate
+            {
+                currentFilterMode = filterSelect.Value;
+                SetCurrentSongs();
+            };
+            bottomBar.Children.Add(filterSelect);
+
+            // Tuning select: All Tunings, plus each tuning found in the songs
+            tuningSelect = new DropDown<string>();
+            List<(string, string)> tuningItems = new List<(string, string)> { ("All Tunings", "All") };
+            foreach (string tuning in GetAvailableTunings())
+                tuningItems.Add((tuning, tuning));
+            tuningSelect.SetItems(tuningItems, 0);
+            tuningSelect.SelectAction = delegate
+            {
+                currentTuning = (tuningSelect.Value == "All") ? null : tuningSelect.Value;
+                SetCurrentSongs();
+            };
+            bottomBar.Children.Add(tuningSelect);
+
+            // Tag select: Favorite & Tags, Favorites only, Tagged, Untagged
+            tagSelect = new DropDown<string>();
+            List<(string, string)> tagItems = new List<(string, string)>
+            {
+                ("Favorite & Tags", "TagCurrent"),
+                ("Favorites only", "TagFav"),
+                ("Tagged", "TagTagged"),
+                ("Untagged", "TagUntagged")
+            };
+            tagSelect.SetItems(tagItems, 0);
+            tagSelect.SelectAction = delegate
+            {
+                currentTagMode = tagSelect.Value;
+                SetCurrentSongs();
+            };
+            bottomBar.Children.Add(tagSelect);
+
+            SongList.SetSortColumn("Last Play");
 
             CloseAction = Close;
         }
@@ -281,6 +523,7 @@ namespace ChartPlayer
         {
             ChartPlayerGame.Instance.Plugin.MidiHandler = midiHandlerBak;
 
+            CloseSongTuner();
             Layout.Current.ClosePopup(this);
         }
 
@@ -306,7 +549,13 @@ namespace ChartPlayer
 
         public override bool HandleTouch(in Touch touch)
         {
-            base.HandleTouch(touch);
+            if (base.HandleTouch(touch))
+                return true;
+
+            if ((touch.TouchState == ETouchState.Pressed) && !ContentBounds.Contains(touch.Position))
+            {
+                CloseAction?.Invoke();
+            }
 
             return true;
         }
@@ -314,6 +563,24 @@ namespace ChartPlayer
         public override void HandleInput(InputManager inputManager)
         {
             base.HandleInput(inputManager);
+
+            if (inputManager.WasPressed("Exit"))
+            {
+                CloseAction?.Invoke();
+                return;
+            }
+
+            if (searchBox != null)
+            {
+                string searchText = searchBox.GetText();
+
+                if (searchText != currentSearchText)
+                {
+                    currentSearchText = searchText;
+
+                    SetCurrentSongs();
+                }
+            }
 
             if (selectedSong != null)
             {
@@ -350,7 +617,7 @@ namespace ChartPlayer
 
             SetCurrentSongs();
 
-            UpdateTagFilter();
+            // UpdateTagFilter();
         }
 
         void SetCurrentSongs()
@@ -359,6 +626,9 @@ namespace ChartPlayer
 
             if ((allSongs == null) || (allSongs.Count == 0))
             {
+                if (songCountText != null)
+                    songCountText.Text = "0 songs";
+
                 SongList.SetItems(allSongs);
 
                 return;
@@ -369,36 +639,76 @@ namespace ChartPlayer
             if ((currentSongs != null) && (currentSongs.Count > 0))
                 topSong = currentSongs[SongList.ListDisplay.CurrentTopItemIndex];
 
-            switch (CurrentInstrument)
+            if (filterByInstrument)
             {
-                case ESongInstrumentType.LeadGuitar:
-                    songs = songs.Where(s => s.Arrangements.Contains('L'));
-                    break;
-                case ESongInstrumentType.RhythmGuitar:
-                    songs = songs.Where(s => s.Arrangements.Contains('R'));
-                    break;
-                case ESongInstrumentType.BassGuitar:
-                    songs = songs.Where(s => s.Arrangements.Contains('B'));
-                    break;
-                case ESongInstrumentType.Drums:
-                    songs = songs.Where(s => s.Arrangements.Contains('D'));
-                    break;
-                case ESongInstrumentType.Keys:
-                    songs = songs.Where(s => s.Arrangements.Contains('K'));
-                    break;
-                case ESongInstrumentType.Vocals:
-                    songs = songs.Where(s => s.Arrangements.Contains('V'));
-                    break;
-                default:
-                    break;
+                switch (CurrentInstrument)
+                {
+                    case ESongInstrumentType.LeadGuitar:
+                        songs = songs.Where(s => s.Arrangements.Contains('L'));
+                        break;
+                    case ESongInstrumentType.RhythmGuitar:
+                        songs = songs.Where(s => s.Arrangements.Contains('R'));
+                        break;
+                    case ESongInstrumentType.BassGuitar:
+                        songs = songs.Where(s => s.Arrangements.Contains('B'));
+                        break;
+                    case ESongInstrumentType.Drums:
+                        songs = songs.Where(s => s.Arrangements.Contains('D'));
+                        break;
+                    case ESongInstrumentType.Keys:
+                        songs = songs.Where(s => s.Arrangements.Contains('K'));
+                        break;
+                    case ESongInstrumentType.Vocals:
+                        songs = songs.Where(s => s.Arrangements.Contains('V'));
+                        break;
+                    default:
+                        break;
+                }
             }
 
-            if (currentFilterTag != null)
+            if (!string.IsNullOrWhiteSpace(currentSearchText))
             {
-                songs = songs.Where(s => globalTagButton.IsPressed ? s.HasTag(currentFilterTag, CurrentInstrument) : s.HasTag(currentFilterTag));
+                string query = currentSearchText.Trim();
+
+                string searchField = "All";
+
+                if (currentFilterMode == "Song")
+                    searchField = "Song";
+                else if (currentFilterMode == "Artist")
+                    searchField = "Artist";
+                else if (currentFilterMode == "Album")
+                    searchField = "Album";
+
+                songs = songs.Where(s => MatchesSearch(s, query, searchField));
+            }
+
+            if (currentFilterMode == "Favorites")
+            {
+                songs = songs.Where(s => s.HasTag("*", CurrentInstrument));
+            }
+
+            if (currentTuning != null)
+            {
+                songs = songs.Where(s => GetSongTuning(s) == currentTuning);
+            }
+
+            switch (currentTagMode)
+            {
+                case "TagFav":
+                    songs = songs.Where(s => s.HasTag("*", CurrentInstrument));
+                    break;
+                case "TagTagged":
+                    songs = songs.Where(s => HasAnyTag(s));
+                    break;
+                case "TagUntagged":
+                    songs = songs.Where(s => !HasAnyTag(s));
+                    break;
             }
 
             currentSongs = songs.ToList();
+
+            if (songCountText != null)
+                songCountText.Text = currentSongs.Count + " / " + allSongs.Count + " songs";
 
             SongList.SetItems(currentSongs);
 
@@ -434,41 +744,90 @@ namespace ChartPlayer
 
         public void SetCurrentInstrument(ESongInstrumentType type)
         {
-            if (CurrentInstrument != type)
+            CurrentInstrument = type;
+
+            tuningColumn.PropertyName = type.ToString() + "Tuning";
+
+            if (typeof(SongIndexEntry).GetProperty(tuningColumn.PropertyName) == null)
             {
-                CurrentInstrument = type;
-
-                tuningColumn.PropertyName = type.ToString() + "Tuning";
-
-                if (typeof(SongIndexEntry).GetProperty(tuningColumn.PropertyName) == null)
-                {
-                    tuningColumn.PropertyName = "LeadGuitarTuning";
-                }
-
-                SetCurrentSongs();
+                tuningColumn.PropertyName = "LeadGuitarTuning";
             }
 
-            // Also when it didn't change: pressing the current instrument's button toggled it off
-            UpdateInstrumentButtons();
+            filterByInstrument = true;
+
+            SetCurrentSongs();
         }
 
-        void AddInstrumentButton(ListUIElement container, string text, ESongInstrumentType type)
+        void AddSortOption(List<MenuItem> options, string label, string columnName)
         {
-            TextButton button = new TextButton(text)
+            options.Add(new ContextMenuItem
             {
-                IsToggleButton = true,
-                PressAction = delegate { SetCurrentInstrument(type); }
-            };
-
-            instrumentButtons.Add((type, button));
-
-            container.Children.Add(button);
+                Text = label,
+                AfterCloseAction = delegate
+                {
+                    SongList.SetSortColumn(columnName);
+                    SongList.Sort();
+                }
+            });
         }
 
-        void UpdateInstrumentButtons()
+        void DrawSongCard(int index, SongIndexEntry song, float x, float y)
         {
-            foreach ((ESongInstrumentType type, TextButton button) in instrumentButtons)
-                button.SetPressed(type == CurrentInstrument);
+            UITheme theme = Layout.Current.Theme;
+            float scale = 0.9f;
+            float coverSize = 48;
+            float textX = x + coverSize + 12;
+            float lineHeight = 17;
+            float textWidth = SongList.ListDisplay.ContentBounds.Width - coverSize - 72;
+            float rowHeight = SongList.ListDisplay.Font.SpriteFont.LineSpacing * SongList.ListDisplay.FontScale;
+
+            UIColor cardColor = (index == SongList.ListDisplay.LastSelectedItem)
+                ? ChartPlayerGame.PanelBackgroundColorLight
+                : ChartPlayerGame.PanelBackgroundColor;
+            Layout.Current.GraphicsContext.DrawRectangle(
+                new RectF(x, y, SongList.ListDisplay.ContentBounds.Width - 4, rowHeight - 3), cardColor);
+
+            Layout.Current.GraphicsContext.DrawRectangle(
+                new RectF(x + 2, y + 2, coverSize, coverSize), ChartPlayerGame.PanelBackgroundColorLight);
+
+            UIImage albumImg = GetAlbumImageForSong(song);
+
+            if (albumImg != null)
+            {
+                float imgScale = coverSize / (float)Math.Max(1, albumImg.Width);
+                Layout.Current.GraphicsContext.DrawImage(albumImg, x + 2, y + 2,
+                    new Rectangle(0, 0, albumImg.Width, albumImg.Height),
+                    UIColor.White, imgScale);
+            }
+            else
+            {
+                string initial = string.IsNullOrEmpty(song.SongName) ? "\u266a" : song.SongName.Substring(0, 1).ToUpperInvariant();
+                Layout.Current.GraphicsContext.DrawText(initial, SongList.ListDisplay.Font,
+                    (int)(x + 19), (int)(y + 15), theme.Text, 1.2f);
+            }
+
+            string title = string.IsNullOrWhiteSpace(song.AlbumName)
+                ? (song.SongName ?? "Unknown song")
+                : song.AlbumName + " - " + song.SongName;
+            int maxCharacters = Math.Max(12, (int)(textWidth / 8));
+            if (title.Length > maxCharacters)
+                title = title.Substring(0, maxCharacters - 1) + "…";
+
+            Layout.Current.GraphicsContext.DrawText(title, SongList.ListDisplay.Font,
+                (int)textX, (int)y, theme.Text, scale);
+            Layout.Current.GraphicsContext.DrawText(song.ArtistName ?? "", SongList.ListDisplay.Font,
+                (int)textX, (int)(y + lineHeight), theme.MutedText, scale);
+
+            int plays = song.Stats[(int)CurrentInstrument]?.NumPlays ?? 0;
+            string length = TimeSpan.FromSeconds(song.LengthSeconds).ToString("m\\:ss");
+            string metadata = "Played: " + plays + "    " + length + "    " + GetSongTuning(song);
+            Layout.Current.GraphicsContext.DrawText(metadata, SongList.ListDisplay.Font,
+                (int)textX, (int)(y + lineHeight * 2), new UIColor(125, 190, 220), scale);
+
+            float favoriteX = x + SongList.ListDisplay.ContentBounds.Width - 36;
+            UIColor favoriteColor = song.HasTag("*", CurrentInstrument) ? theme.Accent : theme.MutedText;
+            Layout.Current.GraphicsContext.DrawText("♥", SongList.ListDisplay.Font,
+                (int)favoriteX, (int)(y + 14), favoriteColor, 1.0f);
         }
 
         public void Play()
@@ -490,61 +849,115 @@ namespace ChartPlayer
             else
             {
                 selectedSong = currentSongs[index];
-
-                songDisplayStack.Visible = true;
-
                 UpdateSelectedSongDisplay();
+                ShowSongDetails(selectedSong);
             }
+        }
+
+        void ShowSongDetails(SongIndexEntry song)
+        {
+            UITheme theme = Layout.Current.Theme;
+            VerticalStack contents = new VerticalStack
+            {
+                ChildSpacing = 5,
+                HorizontalAlignment = EHorizontalAlignment.Center
+            };
+
+            BackgroundImage jacket = new BackgroundImage
+            {
+                DesiredWidth = 240,
+                DesiredHeight = 240,
+                HorizontalAlignment = EHorizontalAlignment.Center
+            };
+            jacket.LoadImage(songIndex.GetAlbumPath(song));
+            contents.Children.Add(jacket);
+
+            contents.Children.Add(new TextBlock(song.SongName ?? "Unknown song")
+            {
+                HorizontalAlignment = EHorizontalAlignment.Center,
+                TextColor = theme.Text,
+                TextFont = theme.Font
+            });
+            contents.Children.Add(new TextBlock(song.AlbumName ?? "")
+            {
+                HorizontalAlignment = EHorizontalAlignment.Center,
+                TextColor = theme.MutedText,
+                TextFont = theme.SmallFont
+            });
+            contents.Children.Add(new TextBlock(song.ArtistName ?? "")
+            {
+                HorizontalAlignment = EHorizontalAlignment.Center,
+                TextColor = theme.MutedText,
+                TextFont = theme.SmallFont
+            });
+
+            string duration = TimeSpan.FromSeconds(song.LengthSeconds).ToString("m\\:ss");
+            int plays = song.Stats[(int)CurrentInstrument]?.NumPlays ?? 0;
+            contents.Children.Add(new TextBlock("Played: " + plays + "  ·  " + duration + "  ·  " + GetSongTuning(song))
+            {
+                HorizontalAlignment = EHorizontalAlignment.Center,
+                TextColor = theme.MutedText,
+                TextFont = theme.SmallFont
+            });
+
+            TextToggleButton favorite = new TextToggleButton("♥ Favorite", "♡ Favorite")
+            {
+                HorizontalAlignment = EHorizontalAlignment.Center
+            };
+            favorite.SetPressed(song.HasTag("*", CurrentInstrument));
+            favorite.ClickAction = delegate
+            {
+                SongStatsEntry stats = songIndex.GetSongStats(song, CurrentInstrument);
+                if (favorite.IsPressed)
+                    stats.AddTag("*");
+                else
+                    stats.RemoveTag("*");
+                songIndex.SaveStats(CurrentInstrument);
+                songFavoriteButton.SetPressed(favorite.IsPressed);
+            };
+            contents.Children.Add(favorite);
+
+            SongDetailsDialog dialog = new SongDetailsDialog(contents)
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                VerticalAlignment = EVerticalAlignment.Stretch,
+                DetailsCard = contents
+            };
+            contents.HorizontalAlignment = EHorizontalAlignment.Center;
+            contents.VerticalAlignment = EVerticalAlignment.Center;
+
+            SongData data = songIndex.GetSongData(song);
+            foreach (SongInstrumentPart part in data.InstrumentParts.Where(p => p.InstrumentType == CurrentInstrument))
+            {
+                string partName = part.InstrumentName;
+                dialog.AddInput(new DialogInput
+                {
+                    Text = "Play" + (string.IsNullOrEmpty(partName) ? "" : " \"" + partName + "\""),
+                    IsPrimary = true,
+                    CloseOnInput = true,
+                    Action = delegate
+                    {
+                        Close();
+                        SongPlayerInterface.Instance.SetSong(song, CurrentInstrument, partName);
+                    }
+                });
+            }
+            dialog.AddInput(new DialogInput { Text = "Back", CloseOnInput = true, IsCancel = true });
+
+            ShowSongTuner(song, dialog);
+            Layout.Current.ShowPopup(dialog);
+        }
+
+        string GetSongTuning(SongIndexEntry song)
+        {
+            string propertyName = CurrentInstrument + "Tuning";
+            var property = typeof(SongIndexEntry).GetProperty(propertyName);
+            return (property == null ? song.LeadGuitarTuning : property.GetValue(song))?.ToString() ?? "";
         }
 
         void UpdateTagFilter()
         {
-            List<MenuItem> items = new List<MenuItem>();
-
-            items.Add(new ContextMenuItem()
-            {
-                Text = "All",
-                AfterCloseAction = delegate
-                {
-                    filterButton.Text = "All";
-                    bottomInterface.UpdateContentLayout();
-
-                    currentFilterTag = null;
-
-                    SetCurrentSongs();
-                }
-            });
-
-            foreach (string tag in songIndex.AllTags)
-            {
-                string text = tag;
-
-                if (tag == "*")
-                {
-                    text = "Favorite";
-                }
-
-                items.Add(new ContextMenuItem()
-                {
-                    Text = text,
-                    AfterCloseAction = delegate
-                    {
-                        filterButton.Text = text;
-                        bottomInterface.UpdateContentLayout();
-
-                        currentFilterTag = tag;
-
-                        SetCurrentSongs();
-                    }
-                });
-            }
-
-            Menu menu = new Menu(items);
-
-            filterButton.ClickAction = delegate
-            {
-                Layout.Current.ShowPopup(menu, filterButton.ContentBounds.Center);
-            };
+            // Tag filtering is now handled by the tag select drop-down.
         }
 
         void UpdateSelectedSongDisplay()
@@ -691,6 +1104,92 @@ namespace ChartPlayer
         }
 
 
+        DropDown<string> CreateSortDropdown()
+        {
+            DropDown<string> dropdown = new DropDown<string>();
+            List<(string, string)> items = new List<(string, string)>
+            {
+                ("Recently played", "Last Play"),
+                ("Title", "SongName"),
+                ("Artist", "Artist"),
+                ("Length", "Length")
+            };
+            dropdown.SetItems(items, 0);
+            dropdown.SelectAction = delegate
+            {
+                SongList.SetSortColumn(dropdown.Value);
+                SongList.Sort();
+            };
+            return dropdown;
+        }
+
+        bool MatchesSearch(SongIndexEntry s, string query, string searchField)
+        {
+            if (searchField == "Song")
+                return s.SongName != null && s.SongName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+            if (searchField == "Artist")
+                return s.ArtistName != null && s.ArtistName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+            if (searchField == "Album")
+                return s.AlbumName != null && s.AlbumName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+            return (s.SongName != null && s.SongName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                || (s.ArtistName != null && s.ArtistName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                || (s.AlbumName != null && s.AlbumName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
+        static bool HasAnyTag(SongIndexEntry s)
+        {
+            for (int i = 0; i < s.Stats.Length; i++)
+            {
+                SongStatsEntry stats = s.Stats[i];
+                if ((stats != null) && (stats.Tags != null) && (stats.Tags.Count > 0))
+                    return true;
+            }
+            return false;
+        }
+
+        List<string> GetAvailableTunings()
+        {
+            List<string> tunings = new List<string>();
+            HashSet<string> seen = new HashSet<string>();
+
+            if (allSongs != null)
+            {
+                foreach (SongIndexEntry s in allSongs)
+                {
+                    string tuning = GetSongTuning(s);
+                    if (!string.IsNullOrEmpty(tuning) && seen.Add(tuning))
+                        tunings.Add(tuning);
+                }
+            }
+
+            return tunings;
+        }
+
+        UIImage GetAlbumImageForSong(SongIndexEntry song)
+        {
+            try
+            {
+                string path = songIndex.GetAlbumPath(song);
+
+                if (albumImageCache.TryGetValue(path, out UIImage cached))
+                    return cached;
+
+                if (!File.Exists(path))
+                    return null;
+
+                using (Stream inputStream = File.OpenRead(path))
+                {
+                    UIImage image = new UIImage(inputStream);
+                    albumImageCache[path] = image;
+                    return image;
+                }
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         DateTime currentDate = DateTime.Now;
 
         string GetDayString(DateTime date)
@@ -713,8 +1212,20 @@ namespace ChartPlayer
             return days + "d";
         }
 
+        DateTime lastAutoUpdate = DateTime.MinValue;
         protected override void DrawContents()
         {
+            if (songTuner != null && tunerCorner != null && tunerCorner.Visible)
+            {
+                songTuner.UpdateTuner(GetCurrentPitchHz(false));
+                DateTime now = DateTime.UtcNow;
+                if ((now - lastAutoUpdate).TotalMilliseconds >= 33.0)
+                {
+                    lastAutoUpdate = now;
+                    bool isBass = (CurrentInstrument == ESongInstrumentType.BassGuitar);
+                    songTuner.UpdateTuner(GetCurrentPitchHz(isBass));
+                }
+            }
             base.DrawContents();
         }
     }
@@ -753,6 +1264,32 @@ namespace ChartPlayer
                     }
                 }
             }
+        }
+    }
+
+    class SongDetailsDialog : InputDialog
+    {
+        public SongDetailsDialog(UIElement contents)
+        {
+            SetContents(contents);
+        }
+        public UIElement DetailsCard { get; set; }
+        public UIElement TunerCorner { get; set; }
+
+        public override bool HandleTouch(in Touch touch)
+        {
+            if (base.HandleTouch(touch))
+                return true;
+
+            bool inCard = DetailsCard != null && DetailsCard.ContentBounds.Contains(touch.Position);
+            bool inTuner = TunerCorner != null && TunerCorner.Visible && TunerCorner.ContentBounds.Contains(touch.Position);
+
+            if ((touch.TouchState == ETouchState.Pressed) && !inCard && !inTuner)
+            {
+                CloseAction?.Invoke();
+            }
+
+            return true;
         }
     }
 
@@ -846,11 +1383,19 @@ namespace ChartPlayer
 
         public override void DrawItemContents(int item, float x, float y)
         {
+            if (ItemDisplayAction != null)
+            {
+                ItemDisplayAction(item, (T)Items[item], x, y);
+                return;
+            }
+
             foreach (ItemDisplayColum<T> column in parentDisplay.DisplayColumns)
             {
                 Layout.Current.GraphicsContext.DrawText(column.GetDisplayValue((T)Items[item]), Font, (int)(x + column.DisplayOffset), (int)y, TextColor, FontScale);
             }
         }
+
+        public Action<int, T, float, float> ItemDisplayAction { get; set; }
     }
 
     public class MultiColumnItemDisplay<T> : Dock
@@ -864,6 +1409,11 @@ namespace ChartPlayer
         List<T> items;
         Dock topDock;
         HorizontalStack headerStack;
+        public bool ShowColumnHeaders
+        {
+            get { return topDock.Visible; }
+            set { topDock.Visible = value; }
+        }
 
         public MultiColumnItemDisplay(UIColor backgroundColor)
         {
@@ -924,14 +1474,6 @@ namespace ChartPlayer
             {
                 DesiredHeight = 15
             });
-
-            HorizontalStack leftButtonStack = new HorizontalStack
-            {
-                HorizontalAlignment = EHorizontalAlignment.Stretch,
-                VerticalAlignment = EVerticalAlignment.Bottom,
-                Padding = new LayoutPadding(0, 5),
-                ChildSpacing = 2
-            };
         }
 
         public override void UpdateContentLayout()
@@ -1041,6 +1583,9 @@ namespace ChartPlayer
 
         public void SetSortColumn(ItemDisplayColum<T> column, bool toggleReverse)
         {
+            if (column == null)
+                return;
+
             if (toggleReverse && (column == CurrentSortColumn))
             {
                 CurrentSortReverse = !CurrentSortReverse;

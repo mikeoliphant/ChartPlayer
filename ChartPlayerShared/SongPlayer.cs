@@ -237,14 +237,16 @@ namespace ChartPlayer
             if (MutePartStems)
             {
                 string stem = part.SongStem;
-                string partNameStem = part.InstrumentName + "*.ogg";
-                string partTypeStem = part.InstrumentType.ToString().ToLowerInvariant() + "*.ogg";
+                string partNameStemOgg = part.InstrumentName + "*.ogg";
+                string partNameStemFlac = part.InstrumentName + "*.flac";
+                string partTypeStemOgg = part.InstrumentType.ToString().ToLowerInvariant() + "*.ogg";
+                string partTypeStemFlac = part.InstrumentType.ToString().ToLowerInvariant() + "*.flac";
 
-                audioMixer = new AudioFileMixer(path, stem, partNameStem, partTypeStem, "preview.ogg", "crowd.ogg");
+                audioMixer = new AudioFileMixer(path, stem, partNameStemOgg, partNameStemFlac, partTypeStemOgg, partTypeStemFlac, "preview.ogg", "preview.flac", "crowd.ogg", "crowd.flac");
             }
             else
             {
-                audioMixer = new AudioFileMixer(path, "preview.ogg", "crowd.ogg");
+                audioMixer = new AudioFileMixer(path, "preview.ogg", "preview.flac", "crowd.ogg", "crowd.flac");
             }
 
             if (audioMixer == null)

@@ -13,6 +13,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)ChartPlayerPlugin.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Camera3D.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ChartScene3D.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)EndSongDialog.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)DrumPlayerScene3D.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)DrumUIMapping.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)HelpDialog.cs" />

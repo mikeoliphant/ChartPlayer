@@ -61,11 +61,18 @@ namespace ChartPlayer
             {
                 if (player != null)
                 {
-                    for (int key = minKey; key <= (maxKey + 2); key++)
+                    // Floor grid: always drawn, fainter when the grid is hidden
                     {
-                        if (ScaleWhiteBlack[(key - minKey) % 12] == 0)
+                        UIColor timeLineColor = whiteHalfAlpha;
+                        if (!ShowGrid)
+                            timeLineColor.A = 32;
+
+                        for (int key = minKey; key <= (maxKey + 2); key++)
                         {
-                            DrawKeyTimeLine(key, 0, startTime, endTime, whiteHalfAlpha);
+                            if (ScaleWhiteBlack[(key - minKey) % 12] == 0)
+                            {
+                                DrawKeyTimeLine(key, 0, startTime, endTime, timeLineColor);
+                            }
                         }
                     }
 
