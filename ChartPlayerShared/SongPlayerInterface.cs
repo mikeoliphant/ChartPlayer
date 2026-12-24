@@ -30,6 +30,7 @@ namespace ChartPlayer
         ImageElement waveFormDisplay;
         WaveFormRenderer waveFormRenderer;
         SongPlayerSettingsInterface settingsInterface;
+        SongVoiceControl voiceControl;
 
         AudioLevelDisplay inputLevelDisplay;
         Frame tunerWrapper;
@@ -314,7 +315,15 @@ namespace ChartPlayer
                             .Add("Score", "Notes hit / played")
                             .Add("Options", "Song folder, display, audio"),
                         new HelpSection("Window")
-                            .Add("F11, Alt+Enter", "Fullscreen")));
+                            .Add("F11, Alt+Enter", "Fullscreen"),
+                        new HelpSection("Voice (say \"check one two\" first)")
+                            .Add("Play ...", "A title, an artist, or \"title by artist\"")
+                            .Add("Pause / continue", "Pause / resume")
+                            .Add("Restart", "Play from the beginning")
+                            .Add("Loop start / end", "Set / clear")
+                            .Add("Add / remove tag ...", "Tag this song (\"favorite\" too)")
+                            .Add("Show tag ...", "Song list, only that tag")
+                            .Add("Show songs", "Song list")));
                 }
             };
             leftButtonStack.Children.Add(helpButton);
@@ -515,10 +524,17 @@ namespace ChartPlayer
 
             playTimeStack.Children.Add(songLengthText = new TextBlock("0:00") { VerticalAlignment = EVerticalAlignment.Center });
 
+            voiceControl = new SongVoiceControl(this, songList);
+
             ShowSongs();
         }
 
-        void ShowSongs()
+        public void UpdateVoiceControl(float secondsElapsed)
+        {
+            voiceControl.Update(secondsElapsed);
+        }
+
+        public void ShowSongs()
         {
             if (songIndex.Songs.Count == 0)
             {
@@ -677,6 +693,8 @@ namespace ChartPlayer
 
         public void Exit()
         {
+            voiceControl?.Stop(); // null if this failed while being made
+
             if (ChartPlayerGame.Instance.Scene3D != null)
             {
                 ChartPlayerGame.Instance.Scene3D.Stop();
@@ -810,8 +828,6 @@ namespace ChartPlayer
                 if (previous != null)
                 {
                     (ChartPlayerGame.Instance.Scene3D as ChartScene3D)?.ResetScore(previous.CurrentSecond);
-
-                    pauseButton.SetPressed(songPlayer.Paused);
                 }
                 else
                 {
@@ -826,6 +842,9 @@ namespace ChartPlayer
 
                     songIndex.SaveStats(songList.CurrentInstrument);
                 }
+
+                // A new song plays, also when the last one was paused
+                pauseButton.SetPressed(songPlayer.Paused);
 
                 songNameText.Text = song.SongName;
                 songArtistText.Text = song.ArtistName;
@@ -929,11 +948,11 @@ namespace ChartPlayer
 #endif
 
             //vocalText.FontScale = (float)PixGame.Instance.ScreenHeight / 800f;
-            if (inputManager.WasPressed("LoopMarkerStart"))
+            if (inputManager.WasPressed("LoopMarkerStart") && (songPlayer != null))
             {
                 ToggleLoopStart(songPlayer.CurrentSecond);               
             }
-            if (inputManager.WasPressed("LoopMarkerEnd"))
+            if (inputManager.WasPressed("LoopMarkerEnd") && (songPlayer != null))
             {
                 ToggleLoopEnd(songPlayer.CurrentSecond);
             }
@@ -1024,6 +1043,47 @@ namespace ChartPlayer
                 if (!songPlayer.Paused)
                     TogglePaused();
             }
+        }
+
+        /// <summary>Whether a song is loaded and not paused.</summary>
+        public bool IsPlaying
+        {
+            get { return (songPlayer != null) && !songPlayer.Paused; }
+        }
+
+        public void Resume()
+        {
+            if ((songPlayer != null) && songPlayer.Paused)
+                TogglePaused();
+        }
+
+        /// <summary>Adds a tag to the current song, for the instrument it's played on, or removes it.</summary>
+        public void SetTag(string tag, bool isSet)
+        {
+            if (currentSong == null)
+                return;
+
+            SongStatsEntry stats = songIndex.GetSongStats(currentSong, currentInstrumentType);
+
+            if (isSet)
+                stats.AddTag(tag);
+            else
+                stats.RemoveTag(tag);
+
+            songIndex.SaveStats(currentInstrumentType);
+
+            songList.UpdateTags();
+        }
+
+        /// <summary>Plays the song from the beginning.</summary>
+        public void Restart()
+        {
+            if (songPlayer == null)
+                return;
+
+            SeekTime(0);
+
+            Resume();
         }
 
         public void TogglePaused()

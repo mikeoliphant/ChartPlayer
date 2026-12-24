@@ -78,6 +78,9 @@ namespace ChartPlayer
 
         public override void Update(float secondsElapsed)
         {
+            // First: the update hands on the input, spoken commands included
+            SongPlayerInterface.Instance?.UpdateVoiceControl(secondsElapsed);
+
             base.Update(secondsElapsed);
 
             if (InputManager.WasClicked("ToggleFullscreen", this))

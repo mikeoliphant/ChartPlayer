@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Concurrent;
 using System.IO;
+using System.Speech.AudioFormat;
 using AudioPlugSharp;
 using AudioPlugSharpUILayout;
 using UILayout;
@@ -22,6 +23,12 @@ namespace ChartPlayer
 
         /// <summary>The loaded song was decoded for another sample rate: the song player reloads it (and clears this).</summary>
         public volatile bool SongReloadNeeded;
+
+        /// <summary>Where the microphone's audio goes for voice control, or null when it's off.</summary>
+        public volatile SpeechAudioSource VoiceInput;
+
+        /// <summary>The input channel the microphone is on: 0 (the guitar's) or 1.</summary>
+        public volatile int VoiceInputChannel = 1;
 
         FloatAudioIOPort stereoInput;
         FloatAudioIOPort stereoOutput;
@@ -231,6 +238,8 @@ namespace ChartPlayer
             CurrentInputLevel = levelEnv.Process(input);
 
             SampleHistory.CopyFrom(input);
+
+            VoiceInput?.Write(stereoInput.GetAudioBuffer(VoiceInputChannel));
 
             DrumMidiDeviceConfiguration.CurrentMap.SetHiHatPedalValue((float)pedalParameter.ProcessValue);
 

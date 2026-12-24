@@ -170,7 +170,7 @@ jobs:
         exit $failed
 
     # The licenses: ChartPlayer's and its third-party notices, those of the NuGet packages with their own (a new one is
-    # added here), AudioDsp's, AudioDecode's and the .NET runtime's (the application is self-contained)
+    # added here), AudioDsp's, AudioDecode's, SpeechRecognition's and the .NET runtime's (the application is self-contained)
     - name: Licenses
       run: |
         mkdir -p stage/licenses/ChartPlayer
@@ -197,6 +197,10 @@ jobs:
         # AudioDecode (with libogg and libvorbis), from its submodule
         mkdir -p stage/licenses/AudioDecode
         cp Dependencies/AudioDecode/LICENSE Dependencies/AudioDecode/THIRD-PARTY-NOTICES.txt stage/licenses/AudioDecode/
+
+        # SpeechRecognition, from its submodule (Vosk, which it brings, is in ChartPlayer's notices)
+        mkdir -p stage/licenses/SpeechRecognition
+        cp Dependencies/SpeechRecognition/LICENSE stage/licenses/SpeechRecognition/
 
         # The runtime pack the publish used: .NET 10's newest
         runtime=$(ls -d ~/.nuget/packages/microsoft.netcore.app.runtime.$RID/10.*/ | sort -V | tail -1)

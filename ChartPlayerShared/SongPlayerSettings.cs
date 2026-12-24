@@ -2,6 +2,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Data;
+using System.Diagnostics;
 using System.Linq;
 using System.Media;
 using System.Reflection;
@@ -52,6 +53,11 @@ namespace ChartPlayer
         public int TuningMidiMinSemitones { get; set; } = -12;
         public int TuningMidiMaxSemitones { get; set; } = 12;
 
+        // Voice commands, from a microphone on one of the input's channels. ChartPlayer reads the guitar from the left one.
+        public bool VoiceControl { get; set; } = false;
+        public bool VoiceInputRight { get; set; } = true;
+        public string VoiceModelPath { get; set; } = null;
+
         /// <summary>The CC value for a shift in semitones, over the receiving parameter's range.</summary>
         public int GetTuningMidiValue(int semitones)
         {
@@ -98,6 +104,7 @@ namespace ChartPlayer
             tabPanel.AddTab("General", GeneralTab());
             tabPanel.AddTab("Guitar", GuitarTab());
             tabPanel.AddTab("Drums", DrumsTab());
+            tabPanel.AddTab("Voice", VoiceTab());
         }
 
         UIElement GeneralTab()
@@ -212,6 +219,65 @@ namespace ChartPlayer
                 HorizontalAlignment = EHorizontalAlignment.Right,
                 VerticalAlignment = EVerticalAlignment.Stretch,
                 ClickAction = ShowDrumMidiConfig
+            });
+
+            return vStack;
+        }
+
+        UIElement VoiceTab()
+        {
+            VerticalStack vStack = new VerticalStack() { ChildSpacing = 10, HorizontalAlignment = EHorizontalAlignment.Stretch };
+
+            vStack.Children.Add(CreateTextToggleOption("VoiceControl", newSettings, "Voice Control:", "On", "Off"));
+            vStack.Children.Add(CreateTextToggleOption("VoiceInputRight", newSettings, "Microphone Input Channel:", "Right", "Left", highlightOn: false));
+
+            HorizontalStack modelStack = new HorizontalStack()
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                ChildSpacing = 20
+            };
+            vStack.Children.Add(modelStack);
+
+            modelStack.Children.Add(new TextBlock("Speech Model:") { VerticalAlignment = EVerticalAlignment.Center });
+
+            // The end of the path has the model's name
+            FittedTextBlock modelText = new FittedTextBlock()
+            {
+                Text = newSettings.VoiceModelPath ?? "(none)",
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                VerticalAlignment = EVerticalAlignment.Center,
+                TextColor = UIColor.Yellow,
+                CutPosition = ETextCutPosition.Start,
+                RequestTextWidth = false
+            };
+            modelStack.Children.Add(modelText);
+
+            modelStack.Children.Add(new TextButton("Select")
+            {
+                ClickAction = delegate
+                {
+                    string newPath = Layout.Current.GetFolder(newSettings.VoiceModelPath);
+
+                    if (!string.IsNullOrEmpty(newPath))
+                    {
+                        newSettings.VoiceModelPath = newPath;
+                        modelText.Text = newPath;
+                    }
+                }
+            });
+
+            vStack.Children.Add(CreateOptionRow("Download and unpack a small Vosk model:", new TextButton("View Models")
+            {
+                ClickAction = delegate
+                {
+                    Process.Start(new ProcessStartInfo("https://alphacephei.com/vosk/models") { UseShellExecute = true });
+                }
+            }));
+
+            vStack.Children.Add(new TextBlock("Say \"check one two\", then a command (see \"?\").")
+            {
+                TextColor = Layout.Current.Theme.MutedText,
+                TextFont = Layout.Current.Theme.SmallFont
             });
 
             return vStack;

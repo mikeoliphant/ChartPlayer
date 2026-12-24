@@ -18,6 +18,7 @@ It runs as an application, or as a plugin (CLAP or VST3) inside your DAW so that
 * Adjustable song playback speed and transposition
 * Tuner
 * Section looping
+* Voice commands
 
 # Platforms Supported
 
@@ -46,6 +47,21 @@ Unpack the .tar.gz file (`tar -xzf ChartPlayer-<version>-linux-x64.tar.gz`):
 
 * **ChartPlayer**: the application. Run ChartPlayer from that folder. It plays through JACK or ALSA.
 * **clap** and **vst3**: the plugin. Copy the **ChartPlayerPlugin** folder to ~/.clap, or **ChartPlayerPlugin.vst3** to ~/.vst3. The plugin needs the [.NET 10 Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) installed.
+
+# Voice commands
+
+ChartPlayer can be controlled by voice, in English. Speech is recognized on your computer, with [Vosk](https://alphacephei.com/vosk/). To set it up:
+
+1. Download a small English model, such as **vosk-model-small-en-us-0.15**, from the [Vosk models page](https://alphacephei.com/vosk/models), and unpack it.
+2. Connect a microphone to ChartPlayer's right input channel (the guitar is on the left one). In a DAW, route it there. In the application, choose two inputs in the audio settings: the guitar first, then the microphone.
+3. In "Options", under "Voice", select the model's folder and turn voice control on.
+
+Say "check one two", wait for "Listening...", then say a command:
+
+* **While playing**: "play" and a song, an artist, or "*song* by *artist*"; "pause"; "continue"; "restart"; "loop start"; "loop end"; "show songs"; "show favorites"; "show tag", "add tag" or "remove tag" and a tag ("favorite" is one)
+* **In the song list**: "play ..."; "next page"; "previous page"; "first page"; "last page"; "sort by" and a column; "show favorites"; "show tag" and a tag; "all songs"; "close". With no song playing, these don't need "check one two" first.
+
+Only songs with a part for the current instrument are found.
 
 # Where to get songs
 

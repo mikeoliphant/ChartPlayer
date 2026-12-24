@@ -30,6 +30,9 @@
 		<!-- AudioDecode (submodule): decodes the songs' audio. Its native library comes from its CMake build,
 		     Dependencies/AudioDecode/build (CI builds it first; locally, see the README). -->
 		<ProjectReference Include="..\Dependencies\AudioDecode\CSharp\AudioDecode\AudioDecode.csproj" />
+		<!-- SpeechRecognition (submodule): voice commands. Its Vosk package brings the native library; the user downloads a
+		     speech model (SpeechMapping.cs, VoiceControl.cs). -->
+		<ProjectReference Include="..\Dependencies\SpeechRecognition\SpeechRecognition\SpeechRecognition.csproj" />
 	</ItemGroup>
 
 	<!--

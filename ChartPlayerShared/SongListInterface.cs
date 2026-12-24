@@ -38,6 +38,8 @@ namespace ChartPlayer
         TextButton filterButton;
         Frame bottomInterface;
         string currentFilterTag = null;
+        // Instead of a tag: only these songs
+        HashSet<SongIndexEntry> currentFilterSongs = null;
 
         public SongListDisplay()
         {
@@ -220,7 +222,15 @@ namespace ChartPlayer
                             .Add("+Tag", "Add a tag")
                             .Add("Tag", "Click to remove")
                             .Add("Filter", "Favorites or a tag only")
-                            .Add("Instrument", "This instrument's tags, or all")));
+                            .Add("Instrument", "This instrument's tags, or all"),
+                        new HelpSection("Voice (\"check one two\" first if a song plays)")
+                            .Add("Play ...", "A title, an artist, or \"title by artist\"")
+                            .Add("Next / previous page", "Page down / up")
+                            .Add("First / last page", "First / last")
+                            .Add("Sort by ...", "A column (again to reverse)")
+                            .Add("Show tag ...", "Only that tag (\"favorite\" too)")
+                            .Add("All songs", "No filter")
+                            .Add("Close", "Close the list")));
                 }
             });
             buttonInputStack.AddInput(new DialogInput { Text = "Close", Action = Close });
@@ -348,9 +358,100 @@ namespace ChartPlayer
 
             this.allSongs = songIndex.Songs;
 
-            SetCurrentSongs();
+            // They were the old index's
+            if (currentFilterSongs != null)
+                ShowAllSongs();
+            else
+                SetCurrentSongs();
 
             UpdateTagFilter();
+
+            SongsChanged?.Invoke();
+        }
+
+        /// <summary>Called when InstrumentSongs changes.</summary>
+        public Action SongsChanged { get; set; }
+
+        /// <summary>Called when AllTags changes.</summary>
+        public Action TagsChanged { get; set; }
+
+        /// <summary>Every tag there is, "*" (favorite) included.</summary>
+        public IEnumerable<string> AllTags
+        {
+            get { return songIndex.AllTags; }
+        }
+
+        /// <summary>The songs with a part for the current instrument, whatever the filter.</summary>
+        public IEnumerable<SongIndexEntry> InstrumentSongs
+        {
+            get
+            {
+                IEnumerable<SongIndexEntry> songs = allSongs ?? new List<SongIndexEntry>();
+
+                switch (CurrentInstrument)
+                {
+                    case ESongInstrumentType.LeadGuitar:
+                        return songs.Where(s => s.Arrangements.Contains('L'));
+                    case ESongInstrumentType.RhythmGuitar:
+                        return songs.Where(s => s.Arrangements.Contains('R'));
+                    case ESongInstrumentType.BassGuitar:
+                        return songs.Where(s => s.Arrangements.Contains('B'));
+                    case ESongInstrumentType.Drums:
+                        return songs.Where(s => s.Arrangements.Contains('D'));
+                    case ESongInstrumentType.Keys:
+                        return songs.Where(s => s.Arrangements.Contains('K'));
+                    case ESongInstrumentType.Vocals:
+                        return songs.Where(s => s.Arrangements.Contains('V'));
+                    default:
+                        return songs;
+                }
+            }
+        }
+
+        /// <summary>Shows only some songs, until another filter is chosen. The name is shown as the filter.</summary>
+        public void ShowOnlySongs(string filterName, IEnumerable<SongIndexEntry> songs)
+        {
+            SetFilter(filterName, tag: null, songs: new HashSet<SongIndexEntry>(songs));
+        }
+
+        public void ShowTag(string tag)
+        {
+            SetFilter(GetTagName(tag), tag, songs: null);
+        }
+
+        public static string GetTagName(string tag)
+        {
+            return (tag == "*") ? "Favorite" : tag;
+        }
+
+        /// <summary>Shows songs' tags as they are now, after a change from outside the list.</summary>
+        public void UpdateTags()
+        {
+            SetCurrentSongs();
+        }
+
+        public void ShowAllSongs()
+        {
+            SetFilter("All", tag: null, songs: null);
+        }
+
+        /// <summary>As clicking the column's title: the current one again reverses the order.</summary>
+        public void SortBy(string columnName)
+        {
+            SongList.SetSortColumn(SongList.GetColumn(columnName), toggleReverse: true);
+
+            SongList.Sort(goToFirstItem: true);
+        }
+
+        void SetFilter(string name, string tag, HashSet<SongIndexEntry> songs)
+        {
+            filterButton.Text = name;
+            bottomInterface.UpdateContentLayout();
+
+            currentFilterTag = tag;
+            currentFilterSongs = songs;
+
+            SetCurrentSongs();
         }
 
         void SetCurrentSongs()
@@ -364,33 +465,14 @@ namespace ChartPlayer
                 return;
             }
 
-            IEnumerable<SongIndexEntry> songs = allSongs;
+            IEnumerable<SongIndexEntry> songs = InstrumentSongs;
 
             if ((currentSongs != null) && (currentSongs.Count > 0))
                 topSong = currentSongs[SongList.ListDisplay.CurrentTopItemIndex];
 
-            switch (CurrentInstrument)
+            if (currentFilterSongs != null)
             {
-                case ESongInstrumentType.LeadGuitar:
-                    songs = songs.Where(s => s.Arrangements.Contains('L'));
-                    break;
-                case ESongInstrumentType.RhythmGuitar:
-                    songs = songs.Where(s => s.Arrangements.Contains('R'));
-                    break;
-                case ESongInstrumentType.BassGuitar:
-                    songs = songs.Where(s => s.Arrangements.Contains('B'));
-                    break;
-                case ESongInstrumentType.Drums:
-                    songs = songs.Where(s => s.Arrangements.Contains('D'));
-                    break;
-                case ESongInstrumentType.Keys:
-                    songs = songs.Where(s => s.Arrangements.Contains('K'));
-                    break;
-                case ESongInstrumentType.Vocals:
-                    songs = songs.Where(s => s.Arrangements.Contains('V'));
-                    break;
-                default:
-                    break;
+                songs = songs.Where(currentFilterSongs.Contains);
             }
 
             if (currentFilterTag != null)
@@ -446,6 +528,8 @@ namespace ChartPlayer
                 }
 
                 SetCurrentSongs();
+
+                SongsChanged?.Invoke();
             }
 
             // Also when it didn't change: pressing the current instrument's button toggled it off
@@ -506,35 +590,18 @@ namespace ChartPlayer
                 Text = "All",
                 AfterCloseAction = delegate
                 {
-                    filterButton.Text = "All";
-                    bottomInterface.UpdateContentLayout();
-
-                    currentFilterTag = null;
-
-                    SetCurrentSongs();
+                    ShowAllSongs();
                 }
             });
 
             foreach (string tag in songIndex.AllTags)
             {
-                string text = tag;
-
-                if (tag == "*")
-                {
-                    text = "Favorite";
-                }
-
                 items.Add(new ContextMenuItem()
                 {
-                    Text = text,
+                    Text = GetTagName(tag),
                     AfterCloseAction = delegate
                     {
-                        filterButton.Text = text;
-                        bottomInterface.UpdateContentLayout();
-
-                        currentFilterTag = tag;
-
-                        SetCurrentSongs();
+                        ShowTag(tag);
                     }
                 });
             }
@@ -545,6 +612,8 @@ namespace ChartPlayer
             {
                 Layout.Current.ShowPopup(menu, filterButton.ContentBounds.Center);
             };
+
+            TagsChanged?.Invoke();
         }
 
         void UpdateSelectedSongDisplay()
@@ -669,6 +738,8 @@ namespace ChartPlayer
                             text = Regex.Replace(text, "[^A-Za-z0-9 -_]", "");
 
                             songIndex.AddTag(text);
+
+                            UpdateTagFilter();
 
                             SongStatsEntry stats = songIndex.GetSongStats(selectedSong, CurrentInstrument);
 
@@ -968,6 +1039,11 @@ namespace ChartPlayer
             });
 
             UpdateColumnLayout();
+        }
+
+        public IEnumerable<string> ColumnNames
+        {
+            get { return DisplayColumns.Select(column => column.DisplayName); }
         }
 
         public ItemDisplayColum<T> GetColumn(string displayOrPropertyName)
