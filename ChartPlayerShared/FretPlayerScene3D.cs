@@ -18,12 +18,12 @@ namespace ChartPlayer
         public float FixedMinFret { get; set; } = 1;
         public float FixedMaxFret { get; set; } = 12;
 
-        const float MinSpanFrets = 5.0f;
-        const float MarginFrets = 1.0f;
-        const float PositionSmoothTime = 0.85f;
-        const float DistanceSmoothTime = 1.10f;
-        const float PositionDeadzoneFrets = 0.75f;
-        const float DistanceDeadzone = 1.0f;
+        const float MinSpanFrets = 8.0f;
+        const float MarginFrets = 1.5f;
+        const float PositionSmoothTime = 1.45f;
+        const float DistanceSmoothTime = 1.80f;
+        const float PositionDeadzoneFrets = 2.0f;
+        const float DistanceDeadzone = 4.0f;
 
         float targetCameraDistance = 75;
         float smoothedTargetPositionFret = 4;
