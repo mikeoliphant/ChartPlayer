@@ -4,13 +4,6 @@ using AudioPlugSharp;
 
 namespace ChartPlayer
 {
-    public enum EHighwayCameraMode
-    {
-        Dynamic,
-        FixedAnchor,
-        FullNeck
-    }
-
     public readonly struct VisualEffectFrameContext
     {
         public readonly double SongTime;
