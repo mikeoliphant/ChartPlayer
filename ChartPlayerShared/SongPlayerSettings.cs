@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Data;
@@ -276,11 +276,13 @@ namespace ChartPlayer
                 {
                     prop.SetValue(obj, !(bool)prop.GetValue(obj));
 
-                    // Apply the grid toggle immediately, without needing "Apply"
-                    if (property == "ShowGrid" && ChartPlayerGame.Instance.Scene3D is ChartScene3D scene)
+                    // Apply visual toggles immediately, without needing "Apply"
+                    if (ChartPlayerGame.Instance.Scene3D is ChartScene3D scene)
                     {
-                        scene.ShowGrid = (bool)prop.GetValue(obj);
-                        scene.ShowNotes = (bool)prop.GetValue(obj);
+                        if (property == "ShowGrid")
+                            scene.ShowGrid = (bool)prop.GetValue(obj);
+                        else if (property == "ShowNotes")
+                            scene.ShowNotes = (bool)prop.GetValue(obj);
                     }
 
                     // The two texts can differ in width

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -562,7 +562,8 @@ namespace ChartPlayer
                                 {
                                     Fret = note.Fret == 0 ? (note.HandFret + 1.5f) : note.Fret,
                                     String = note.String,
-                                    HitTime = currentTime
+                                    HitTime = currentTime,
+                                    Duration = 1.0f
                                 });
 
                                 // Spawn inside if (isDetected && (notesDetected[pos] != 1))
@@ -607,17 +608,18 @@ namespace ChartPlayer
                         DrawFretHorizontalLine(0, numFrets, startTime, GetStringHeight(GetStringOffset(str)), color, .04f);
                     }
 
+                    if (DisplayNotes && firstNote.HasValue)
+                    {
+                        int activeHandFret = firstNote.Value.HandFret;
+                        float bottomY = GetStringHeight(0);
+                        float topY = GetStringHeight(numStrings - 1);
+
+                        DrawFretVerticalLine(activeHandFret - 1, startTime, bottomY, topY, handPositionBorderColor, 0.06f);
+                        DrawFretVerticalLine(activeHandFret + 3, startTime, bottomY, topY, handPositionBorderColor, 0.06f);
+                    }
+
                     for (int fret = 1; fret < numFrets; fret++)
                     {
-                        if (DisplayNotes && firstNote.HasValue)
-                        {
-                            int activeHandFret = firstNote.Value.HandFret;
-                            float bottomY = GetStringHeight(0);
-                            float topY = GetStringHeight(numStrings - 1);
-
-                            DrawFretVerticalLine(activeHandFret - 1, startTime, bottomY, topY, handPositionBorderColor, 0.06f);
-                            DrawFretVerticalLine(activeHandFret + 3, startTime, bottomY, topY, handPositionBorderColor, 0.06f);
-                        }
                         DrawFretVerticalLine(fret - 1, startTime, GetStringHeight(0), GetStringHeight(numStrings - 1), whiteHalfAlpha, 0.03f);
 
                         UIColor color = UIColor.White;

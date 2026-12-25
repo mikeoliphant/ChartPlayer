@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -57,8 +57,7 @@ namespace ChartPlayer
         AudioLevelDisplay songListInputLevelDisplay;
         Frame tunerCorner;
         DateTime lastTunerUpdate = DateTime.MinValue;
-        Frame activeDetailsContainer;
-        bool ShowSongTuner(SongIndexEntry song, Frame detailsContainer)
+        bool ShowSongTuner(SongIndexEntry song)
         {
             bool isBass = (CurrentInstrument == ESongInstrumentType.BassGuitar);
             bool isTunable = isBass ||
@@ -100,27 +99,14 @@ namespace ChartPlayer
                 tunerLevelStack.Children.Add(songTuner);
                 tunerCorner = new Frame
                 {
-                    HorizontalAlignment = EHorizontalAlignment.Right,
-                    VerticalAlignment = EVerticalAlignment.Bottom,
-                    Padding = new LayoutPadding(16, 16),
-                    DesiredWidth = 330,
-                    DesiredHeight = 250,
+                    HorizontalAlignment = EHorizontalAlignment.Center,
+                    VerticalAlignment = EVerticalAlignment.Center,
+                    Padding = new LayoutPadding(8),
                     Content = tunerLevelStack
                 };
             }
 
-            // Detach from any previous dialog instance before attaching to the new one
-            if (activeDetailsContainer != null && activeDetailsContainer != detailsContainer)
-            {
-                activeDetailsContainer.Children.Remove(tunerCorner);
-            }
-
-            activeDetailsContainer = detailsContainer;
             tunerCorner.Visible = true;
-            if (!detailsContainer.Children.Contains(tunerCorner))
-            {
-                detailsContainer.Children.Add(tunerCorner);
-            }
 
             lastTunerUpdate = DateTime.MinValue;
             songTuner.SetSongTuning(
@@ -935,46 +921,58 @@ namespace ChartPlayer
             songDetailsContent.Children.Clear();
             songDetailsPanel.Visible = true;
             UITheme theme = Layout.Current.Theme;
+            HorizontalStack headerRow = new HorizontalStack
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                VerticalAlignment = EVerticalAlignment.Top,
+                ChildSpacing = 14
+            };
             BackgroundImage jacket = new BackgroundImage
             {
-                DesiredWidth = 220,
-                DesiredHeight = 220,
-                HorizontalAlignment = EHorizontalAlignment.Center
+                DesiredWidth = 180,
+                DesiredHeight = 180,
+                VerticalAlignment = EVerticalAlignment.Center
             };
             jacket.LoadImage(songIndex.GetAlbumPath(song));
-            songDetailsContent.Children.Add(jacket);
+            headerRow.Children.Add(jacket);
 
-            songDetailsContent.Children.Add(new TextBlock(song.SongName ?? "Unknown song")
+            VerticalStack metaStack = new VerticalStack
             {
-                HorizontalAlignment = EHorizontalAlignment.Center,
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                VerticalAlignment = EVerticalAlignment.Center,
+                ChildSpacing = 6
+            };
+            metaStack.Children.Add(new TextBlock(song.SongName ?? "Unknown song")
+            {
+                HorizontalAlignment = EHorizontalAlignment.Left,
                 TextColor = theme.Text,
                 TextFont = theme.Font
             });
-            songDetailsContent.Children.Add(new TextBlock(song.AlbumName ?? "")
+            metaStack.Children.Add(new TextBlock(song.AlbumName ?? "")
             {
-                HorizontalAlignment = EHorizontalAlignment.Center,
+                HorizontalAlignment = EHorizontalAlignment.Left,
                 TextColor = theme.MutedText,
                 TextFont = theme.SmallFont
             });
-            songDetailsContent.Children.Add(new TextBlock(song.ArtistName ?? "")
+            metaStack.Children.Add(new TextBlock(song.ArtistName ?? "")
             {
-                HorizontalAlignment = EHorizontalAlignment.Center,
+                HorizontalAlignment = EHorizontalAlignment.Left,
                 TextColor = theme.MutedText,
                 TextFont = theme.SmallFont
             });
 
             string duration = TimeSpan.FromSeconds(song.LengthSeconds).ToString("m\\:ss");
             int plays = song.Stats[(int)CurrentInstrument]?.NumPlays ?? 0;
-            songDetailsContent.Children.Add(new TextBlock("Played: " + plays + "  ·  " + duration + "  ·  " + GetSongTuning(song))
+            metaStack.Children.Add(new TextBlock("Played: " + plays + "  ·  " + duration + "  ·  " + GetSongTuning(song))
             {
-                HorizontalAlignment = EHorizontalAlignment.Center,
+                HorizontalAlignment = EHorizontalAlignment.Left,
                 TextColor = theme.MutedText,
                 TextFont = theme.SmallFont
             });
 
             TextToggleButton favorite = new TextToggleButton("♥ Favorite", "♡ Favorite")
             {
-                HorizontalAlignment = EHorizontalAlignment.Center
+                HorizontalAlignment = EHorizontalAlignment.Left
             };
             favorite.SetPressed(song.HasTag("*", CurrentInstrument));
             favorite.ClickAction = delegate
@@ -991,14 +989,17 @@ namespace ChartPlayer
             HorizontalStack tagAndFavoriteRow = new HorizontalStack
             {
                 ChildSpacing = 8,
-                HorizontalAlignment = EHorizontalAlignment.Center
+                HorizontalAlignment = EHorizontalAlignment.Left
             };
             tagAndFavoriteRow.Children.Add(favorite);
             tagAndFavoriteRow.Children.Add(detailTags);
-            songDetailsContent.Children.Add(tagAndFavoriteRow);
+            metaStack.Children.Add(tagAndFavoriteRow);
             RefreshSongDetailTags(detailTags, song);
 
-            bool hasTuner = ShowSongTuner(song, songDetailsPanel);
+            headerRow.Children.Add(metaStack);
+            songDetailsContent.Children.Add(headerRow);
+
+            bool hasTuner = ShowSongTuner(song);
             if (hasTuner)
             {
                 TextToggleButton tunerToggle = new TextToggleButton("Hide tuner", "Show tuner")
@@ -1010,8 +1011,12 @@ namespace ChartPlayer
                 tunerToggle.ClickAction = delegate
                 {
                     tunerCorner.Visible = tunerToggle.IsPressed;
+                    songDetailsContent.UpdateContentLayout();
+                    songSelectionArea.UpdateContentLayout();
+                    UpdateContentLayout();
                 };
                 songDetailsContent.Children.Add(tunerToggle);
+                songDetailsContent.Children.Add(tunerCorner);
             }
 
             SongData data = songIndex.GetSongData(song);
