@@ -1071,11 +1071,14 @@ namespace ChartPlayer
             }
             else
             {
-                if ((note.TimeOffset > currentTime) && (note.Fret > 0) && nonRepeatNotes.ContainsKey(note.TimeOffset)){
+                if ((note.TimeOffset > currentTime) && (note.Fret > 0) && nonRepeatNotes.ContainsKey(note.TimeOffset))
+                {
                     if (ShowNotes)
+                    {
                         DrawStylishFretNumber(note.Fret, note.String, note.TimeOffset, 0.095f, 235);
-                    if (ShowGrid)
-                        DrawVerticalText(numberStrings[note.Fret], note.Fret - 0.5f, 0, note.TimeOffset, UIColor.White, 0.12f);
+                        if (ShowGrid)
+                            DrawVerticalText(numberStrings[note.Fret], note.Fret - 0.5f, 0, note.TimeOffset, UIColor.White, 0.12f);
+                    }
                 }
                 DrawSingleNote(note);
             }
@@ -1126,11 +1129,13 @@ namespace ChartPlayer
                     if (nonRepeatChords.ContainsKey(note.TimeOffset) || (note.TimeOffset <= currentTime))
                     {
                         if ((note.TimeOffset > currentTime) && (chord.Frets[str] > 0))
-                        {                 
+                        {
                             if (ShowNotes)
+                            {
                                 DrawStylishFretNumber(chord.Frets[str], str, note.TimeOffset, 0.085f, 210);
-                            if (ShowGrid)
-                                DrawVerticalText(numberStrings[chord.Frets[str]], chord.Frets[str] - 0.5f, 0, note.TimeOffset, UIColor.White, 0.12f);
+                                if (ShowGrid)
+                                    DrawVerticalText(numberStrings[chord.Frets[str]], chord.Frets[str] - 0.5f, 0, note.TimeOffset, UIColor.White, 0.12f);
+                            }
                         }
 
                         DrawSingleNote(chordNote, drawCurrent, isGhost);

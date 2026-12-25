@@ -227,7 +227,7 @@ namespace ChartPlayer
             VerticalStack vStack = new VerticalStack() { ChildSpacing = 10, HorizontalAlignment = EHorizontalAlignment.Stretch };
 
             vStack.Children.Add(CreateTextToggleOption("ShowGrid", newSettings, "Show grid on highway: ", "Show", "Hide"));
-            vStack.Children.Add(CreateTextToggleOption("ShowNotes", newSettings, "Show notes on highway: ", "Show", "Hide"));
+            vStack.Children.Add(CreateTextToggleOption("ShowNotes", newSettings, "Show fret numbers under notes: ", "Show", "Hide"));
             vStack.Children.Add(CreateCameraModeOption(newSettings));
 
             vStack.Children.Add(new TextBlock("Visual Effects:")
