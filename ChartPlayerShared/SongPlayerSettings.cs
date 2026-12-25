@@ -33,6 +33,8 @@ namespace ChartPlayer
         public bool BassUsingGuitar { get; set; } = false;
         public bool ShowGrid { get; set; } = true;
         public bool ShowNotes { get; set; } = true;
+        public EHighwayCameraMode HighwayCameraMode { get; set; } = EHighwayCameraMode.Dynamic;
+        public List<VisualEffectConfig> VisualEffects { get; set; } = VisualEffectStack.CreateDefaultConfigs();
         public float NoteDisplaySeconds { get; set; } = 3;
         public float DrumsNoteDisplaySeconds { get; set; } = 3;
         public float KeysNoteDisplaySeconds { get; set; } = 3;
@@ -226,8 +228,246 @@ namespace ChartPlayer
 
             vStack.Children.Add(CreateTextToggleOption("ShowGrid", newSettings, "Show grid on highway: ", "Show", "Hide"));
             vStack.Children.Add(CreateTextToggleOption("ShowNotes", newSettings, "Show notes on highway: ", "Show", "Hide"));
+            vStack.Children.Add(CreateCameraModeOption(newSettings));
+
+            vStack.Children.Add(new TextBlock("Visual Effects:")
+            {
+                TextColor = UIColor.Yellow,
+                HorizontalAlignment = EHorizontalAlignment.Left
+            });
+
+            VerticalStack effectsListContainer = new VerticalStack
+            {
+                ChildSpacing = 6,
+                HorizontalAlignment = EHorizontalAlignment.Stretch
+            };
+            vStack.Children.Add(effectsListContainer);
+
+            HorizontalStack addRow = new HorizontalStack
+            {
+                ChildSpacing = 10,
+                HorizontalAlignment = EHorizontalAlignment.Stretch
+            };
+            vStack.Children.Add(addRow);
+
+            RefreshEffectsUI(effectsListContainer, addRow);
 
             return vStack;
+        }
+
+        UIElement CreateCameraModeOption(SongPlayerSettings settings)
+        {
+            HorizontalStack hStack = new HorizontalStack()
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                ChildSpacing = 20
+            };
+
+            hStack.Children.Add(new TextBlock("Camera Mode:") { VerticalAlignment = EVerticalAlignment.Center });
+            hStack.Children.Add(new UIElement { HorizontalAlignment = EHorizontalAlignment.Stretch });
+
+            DropDown<EHighwayCameraMode> dropDown = new DropDown<EHighwayCameraMode>()
+            {
+                HorizontalAlignment = EHorizontalAlignment.Left,
+                DesiredWidth = 140
+            };
+
+            dropDown.SetItems(Enum.GetValues<EHighwayCameraMode>().Select(mode => (mode.ToString(), mode)));
+            dropDown.SelectValue(mode => mode == settings.HighwayCameraMode);
+
+            dropDown.SelectAction = delegate
+            {
+                settings.HighwayCameraMode = dropDown.Value;
+                if (ChartPlayerGame.Instance.Scene3D is FretPlayerScene3D fretScene)
+                {
+                    fretScene.HighwayCamera.Mode = dropDown.Value;
+                }
+            };
+
+            hStack.Children.Add(dropDown);
+            return hStack;
+        }
+
+        void EnsureEffectsList(SongPlayerSettings settings)
+        {
+            if (settings.VisualEffects == null)
+                settings.VisualEffects = VisualEffectStack.CreateDefaultConfigs();
+        }
+
+        void ApplyEffectsLive()
+        {
+            EnsureEffectsList(newSettings);
+            if (ChartPlayerGame.Instance.Scene3D is FretPlayerScene3D fretScene)
+            {
+                fretScene.EffectStack.ApplyConfigs(newSettings.VisualEffects);
+            }
+        }
+
+        void RefreshEffectsUI(VerticalStack listContainer, HorizontalStack addRow)
+        {
+            EnsureEffectsList(newSettings);
+            listContainer.Children.Clear();
+            addRow.Children.Clear();
+
+            List<VisualEffectConfig> effects = newSettings.VisualEffects;
+
+            if (effects.Count == 0)
+            {
+                listContainer.Children.Add(new TextBlock("No effects installed (bare highway).")
+                {
+                    TextColor = Layout.Current.Theme.MutedText
+                });
+            }
+            else
+            {
+                for (int i = 0; i < effects.Count; i++)
+                {
+                    int index = i;
+                    VisualEffectConfig config = effects[i];
+                    VisualEffectDescriptor desc = VisualEffectStack.Catalog.FirstOrDefault(d => d.Id == config.Id);
+                    string displayName = desc != null ? desc.DisplayName : config.Id;
+
+                    HorizontalStack row = new HorizontalStack
+                    {
+                        ChildSpacing = 8,
+                        HorizontalAlignment = EHorizontalAlignment.Stretch
+                    };
+
+                    TextToggleButton enableBtn = new TextToggleButton("On", "Off")
+                    {
+                        DesiredWidth = 48,
+                        VerticalAlignment = EVerticalAlignment.Center
+                    };
+                    enableBtn.SetPressed(config.Enabled);
+                    enableBtn.ClickAction = delegate
+                    {
+                        config.Enabled = enableBtn.IsPressed;
+                        ApplyEffectsLive();
+                    };
+                    row.Children.Add(enableBtn);
+
+                    row.Children.Add(new TextBlock(displayName)
+                    {
+                        VerticalAlignment = EVerticalAlignment.Center,
+                        HorizontalAlignment = EHorizontalAlignment.Stretch
+                    });
+
+                    TextBlock pctText = new TextBlock($"{Math.Round(config.Intensity * 100)}%")
+                    {
+                        DesiredWidth = 42,
+                        VerticalAlignment = EVerticalAlignment.Center,
+                        TextColor = UIColor.Yellow
+                    };
+                    Slider intensitySlider = new Slider
+                    {
+                        DesiredWidth = 80,
+                        Value = Math.Clamp(config.Intensity, 0.0f, 1.0f),
+                        DefaultValue = 1.0f
+                    };
+                    intensitySlider.ValueChanged = delegate
+                    {
+                        config.Intensity = Math.Clamp((float)intensitySlider.Value, 0.0f, 1.0f);
+                        pctText.Text = $"{Math.Round(config.Intensity * 100)}%";
+                        ApplyEffectsLive();
+                    };
+                    row.Children.Add(intensitySlider);
+                    row.Children.Add(pctText);
+
+                    TextButton upBtn = new TextButton("Up")
+                    {
+                        ClickAction = delegate
+                        {
+                            if (index > 0)
+                            {
+                                var item = effects[index];
+                                effects.RemoveAt(index);
+                                effects.Insert(index - 1, item);
+                                ApplyEffectsLive();
+                                RefreshEffectsUI(listContainer, addRow);
+                                Layout.Current.UpdateLayout();
+                            }
+                        }
+                    };
+                    row.Children.Add(upBtn);
+
+                    TextButton downBtn = new TextButton("Down")
+                    {
+                        ClickAction = delegate
+                        {
+                            if (index < effects.Count - 1)
+                            {
+                                var item = effects[index];
+                                effects.RemoveAt(index);
+                                effects.Insert(index + 1, item);
+                                ApplyEffectsLive();
+                                RefreshEffectsUI(listContainer, addRow);
+                                Layout.Current.UpdateLayout();
+                            }
+                        }
+                    };
+                    row.Children.Add(downBtn);
+
+                    TextButton removeBtn = new TextButton("Remove")
+                    {
+                        ClickAction = delegate
+                        {
+                            effects.RemoveAt(index);
+                            ApplyEffectsLive();
+                            RefreshEffectsUI(listContainer, addRow);
+                            Layout.Current.UpdateLayout();
+                        }
+                    };
+                    row.Children.Add(removeBtn);
+
+                    listContainer.Children.Add(row);
+                }
+            }
+
+            var installedIds = new HashSet<string>(effects.Select(e => e.Id));
+            var available = VisualEffectStack.Catalog.Where(d => !installedIds.Contains(d.Id)).ToList();
+
+            if (available.Count > 0)
+            {
+                DropDown<string> picker = new DropDown<string>
+                {
+                    DesiredWidth = 180,
+                    HorizontalAlignment = EHorizontalAlignment.Left
+                };
+                picker.SetItems(available.Select(d => (d.DisplayName, d.Id)));
+                picker.SelectValue(id => id == available[0].Id);
+                addRow.Children.Add(picker);
+
+                addRow.Children.Add(new TextButton("Add Effect")
+                {
+                    ClickAction = delegate
+                    {
+                        string idToAdd = picker.Value;
+                        if (!string.IsNullOrEmpty(idToAdd) && !installedIds.Contains(idToAdd))
+                        {
+                            effects.Add(new VisualEffectConfig(idToAdd, enabled: true, intensity: 1.0f));
+                            ApplyEffectsLive();
+                            RefreshEffectsUI(listContainer, addRow);
+                            Layout.Current.UpdateLayout();
+                        }
+                    }
+                });
+            }
+
+            addRow.Children.Add(new UIElement { HorizontalAlignment = EHorizontalAlignment.Stretch });
+
+            if (effects.Count > 0)
+            {
+                addRow.Children.Add(new TextButton("Remove All")
+                {
+                    ClickAction = delegate
+                    {
+                        effects.Clear();
+                        ApplyEffectsLive();
+                        RefreshEffectsUI(listContainer, addRow);
+                        Layout.Current.UpdateLayout();
+                    }
+                });
+            }
         }
 
         void ShowDrumMidiConfig()
@@ -241,11 +481,17 @@ namespace ChartPlayer
 
         void Cancel()
         {
-            // Revert the immediately-applied grid toggle if the user cancels
+            // Revert the immediately-applied visual settings if the user cancels
             if (ChartPlayerGame.Instance.Scene3D is ChartScene3D scene)
             {
                 scene.ShowGrid = oldSettings.ShowGrid;
                 scene.ShowNotes = oldSettings.ShowNotes;
+
+                if (scene is FretPlayerScene3D fretScene)
+                {
+                    fretScene.HighwayCamera.Mode = oldSettings.HighwayCameraMode;
+                    fretScene.EffectStack.ApplyConfigs(oldSettings.VisualEffects);
+                }
             }
         }
 
@@ -431,6 +677,13 @@ namespace ChartPlayer
         {
             foreach (PropertyInfo property in typeof(SongPlayerSettings).GetProperties().Where(p => p.CanWrite))
             {
+                if (property.Name == nameof(SongPlayerSettings.VisualEffects))
+                {
+                    var sourceList = fromSettings.VisualEffects ?? VisualEffectStack.CreateDefaultConfigs();
+                    toSettings.VisualEffects = sourceList.Select(e => e.Clone()).ToList();
+                    continue;
+                }
+
                 property.SetValue(toSettings, property.GetValue(fromSettings, null), null);
             }
         }
