@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -837,6 +837,7 @@ namespace ChartPlayer
                         LeftyMode = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.LeftyMode,
                         NoteDisplaySeconds = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.NoteDisplaySeconds,
                         ShowGrid = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.ShowGrid,
+                        ShowNotes = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.ShowNotes,
                         DetectSemitoneOffset = (ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.BassUsingGuitar && (part.InstrumentType == ESongInstrumentType.BassGuitar)) ? 12 : 0
                     };
 
@@ -1217,6 +1218,7 @@ namespace ChartPlayer
 
                 (ChartPlayerGame.Instance.Scene3D as ChartScene3D).NoteDisplaySeconds = (ChartPlayerGame.Instance.Scene3D is FretPlayerScene3D) ? settings.NoteDisplaySeconds : settings.DrumsNoteDisplaySeconds;
                 (ChartPlayerGame.Instance.Scene3D as ChartScene3D).ShowGrid = settings.ShowGrid;
+                (ChartPlayerGame.Instance.Scene3D as ChartScene3D).ShowNotes = settings.ShowNotes;
             }
 
             // Check if song path changed
