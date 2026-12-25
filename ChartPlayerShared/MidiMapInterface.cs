@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UILayout;
 using SongFormat;
 using System.Numerics;
@@ -410,12 +411,10 @@ namespace ChartPlayer
 
         public MidiNoteEditor(int midiNoteNumber)
         {
-            DesiredWidth = 230;
-
             this.midiNoteNumber = midiNoteNumber;
             voice = DrumMidiDeviceConfiguration.CurrentMap.GetVoiceFromMidiNote(midiNoteNumber);
 
-            editStack = new VerticalStack() { HorizontalAlignment = EHorizontalAlignment.Stretch, ChildSpacing = 5 };
+            editStack = new VerticalStack() { HorizontalAlignment = EHorizontalAlignment.Stretch, ChildSpacing = 5, DesiredWidth = GetWidestRow() };
 
             SetContents(editStack);
 
@@ -425,12 +424,33 @@ namespace ChartPlayer
             AddInput(new DialogInput { Text = "Cancel", CloseOnInput = true, IsCancel = true });
         }
 
+        OptionButtonStack KitPieceRow(EDrumKitPiece kitPiece) => new OptionButtonStack("Kit Piece:", kitPiece.ToString(), ShowKitPieceMenu);
+
+        OptionButtonStack ArticulationRow(EDrumArticulation articulation) =>
+            new OptionButtonStack("Articulation:", articulation.ToString(), ShowArticulationMenu);
+
+        // Room for every choice, so the dialog keeps its size when another is made
+        float GetWidestRow()
+        {
+            float widest = 0;
+
+            foreach (UIElement row in Enum.GetValues<EDrumKitPiece>().Select(KitPieceRow)
+                .Concat(Enum.GetValues<EDrumArticulation>().Select(ArticulationRow)))
+            {
+                row.GetSize(out float width, out _);
+
+                widest = Math.Max(widest, width);
+            }
+
+            return widest;
+        }
+
         void UpdateDisplay()
         {
             editStack.Children.Clear();
 
-            editStack.Children.Add(new OptionButtonStack("Kit Piece:", voice.KitPiece.ToString(), ShowKitPieceMenu));
-            editStack.Children.Add(new OptionButtonStack("Articulation:", voice.Articulation.ToString(), ShowArticulationMenu));
+            editStack.Children.Add(KitPieceRow(voice.KitPiece));
+            editStack.Children.Add(ArticulationRow(voice.Articulation));
 
             Layout.Current.UpdateLayout();
         }

@@ -16,11 +16,9 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<!-- AudioPlugSharp (through the bridge, which makes the DAW bundles and provides the one shared AudioPlugSharp.dll
-		     at run time) and its UILayout editor glue -->
+		     at run time) and its UILayout editor glue, which brings UILayout.OpenGL -->
 		<PackageReference Include="AudioPlugSharpBridge" Version="$(AudioPlugSharpVersion)" />
 		<PackageReference Include="AudioPlugSharpUILayout" Version="$(AudioPlugSharpVersion)" />
-		<!-- Comes with AudioPlugSharpUILayout too, but in an older version, without QuadBatch.MaxAnisotropy -->
-		<PackageReference Include="UILayout.OpenGL" Version="$(UILayoutVersion)" />
 		<PackageReference Include="UILayout.ImageSheetProcessor" Version="$(UILayoutVersion)" PrivateAssets="all" />
 		<!-- Decodes the songs' audio -->
 		<PackageReference Include="AudioDecode" Version="0.1.0" />

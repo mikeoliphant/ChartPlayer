@@ -2,12 +2,12 @@
 
 	<!--
 		The AudioPlugSharp and UILayout packages ChartPlayer builds with (AudioPlugSharpBridge, AudioPlugSharpUILayout,
-		AudioPlugSharpStandalone; UILayout.ImageSheetProcessor), in one place. UILayoutVersion must be at least the one
+		AudioPlugSharpStandalone; UILayout.ImageSheetProcessor), in one place. UILayoutVersion matches the one
 		AudioPlugSharpUILayout depends on.
 	-->
 	<PropertyGroup>
-		<AudioPlugSharpVersion>0.9.0-preview.1</AudioPlugSharpVersion>
-		<UILayoutVersion>0.2.0-preview.2</UILayoutVersion>
+		<AudioPlugSharpVersion>0.9.0-preview.2</AudioPlugSharpVersion>
+		<UILayoutVersion>0.2.0-preview.3</UILayoutVersion>
 	</PropertyGroup>
 
 </Project>

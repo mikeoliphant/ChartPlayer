@@ -885,7 +885,10 @@ namespace ChartPlayer
                 bpmText.StringBuilder.Append("BPM: ");
                 bpmText.StringBuilder.AppendNumber(songBPM);
 
-                songLengthText.Text = ((int)(songPlayer.SongLengthSeconds / 60)).ToString() + ":" + (songPlayer.SongLengthSeconds % 60).ToString("00");
+                // Whole seconds, as the play time: rounding them would make 3:59.6 "3:60"
+                int songLengthSeconds = (int)songPlayer.SongLengthSeconds;
+
+                songLengthText.Text = (songLengthSeconds / 60).ToString() + ":" + (songLengthSeconds % 60).ToString("00");
 
                 UpdateContentLayout();
 
