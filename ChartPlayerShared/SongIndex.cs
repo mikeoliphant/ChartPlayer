@@ -24,6 +24,8 @@ namespace ChartPlayer
         public string LeadGuitarTuning { get; set; }
         public string RhythmGuitarTuning { get; set; }
         public string BassGuitarTuning { get; set; }
+        public int BestDetectedNotes { get; set; } = 0;
+        public int BestTotalNotes { get; set; } = 0;
         public float[] SongDifficulty { get; set; }
         [XmlIgnore]
         [JsonIgnore]
@@ -363,6 +365,8 @@ namespace ChartPlayer
         public string Song { get; set; }
         public DateTime LastPlayed { get; set; } = DateTime.MinValue;
         public int NumPlays { get; set; } = 0;
+        public int BestDetectedNotes { get; set; } = 0;
+        public int BestTotalNotes { get; set; } = 0;
         public List<string> Tags { get; set; } = null;
 
         public void AddTag(string tag)

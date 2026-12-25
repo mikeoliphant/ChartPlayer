@@ -6,9 +6,9 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Xml.Serialization;
 using UILayout;
-using System.Numerics;
 using SongFormat;
 using AudioPlugSharp;
+using System.Numerics;
 
 namespace ChartPlayer
 {
@@ -20,6 +20,8 @@ namespace ChartPlayer
         public float LoopMarkerEndSecond { get; set; } = -1;
 
         SongListDisplay songList = new SongListDisplay();
+        VerticalStack topStack;
+        VerticalStack bottomVstack;
         SongIndex songIndex;
 
         SongPlayer songPlayer;
@@ -110,7 +112,7 @@ namespace ChartPlayer
             {
                 songList.SetCurrentInstrument(ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.CurrentInstrument);
                 songList.SongList.SetSortColumn(ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.SongListSortColumn);
-                songList.SongList.CurrentSortReverse = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.SongListSortReversed;
+                songList.SetSortDirection(ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.SongListSortReversed);
             }
 
             ChartPlayerGame.Instance.Scale = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.InterfaceSize;
@@ -136,7 +138,7 @@ namespace ChartPlayer
 
             songList.SetSongIndex(songIndex);
 
-            VerticalStack topStack = new VerticalStack()
+            topStack = new VerticalStack()
             {
                 HorizontalAlignment = EHorizontalAlignment.Stretch,
                 VerticalAlignment = EVerticalAlignment.Top,
@@ -175,7 +177,7 @@ namespace ChartPlayer
             };
             topStack.Children.Add(vocalText);
 
-            VerticalStack bottomVstack = new VerticalStack()
+            bottomVstack = new VerticalStack()
             {
                 HorizontalAlignment = EHorizontalAlignment.Stretch,
                 VerticalAlignment = EVerticalAlignment.Bottom,
@@ -480,6 +482,10 @@ namespace ChartPlayer
                 }
             };
 
+            // More room around the icon than an image button's frame gives, closer to the text buttons
+            LayoutPadding transportPadding = new LayoutPadding(10, 6);
+
+            rewindButton.Frame.ContentPadding = transportPadding;
             playTimeStack.Children.Add(rewindButton);
 
             pauseButton = new ImageToggleButton(Icons.Play, Icons.Pause)
@@ -487,6 +493,8 @@ namespace ChartPlayer
                 VerticalAlignment = EVerticalAlignment.Center,
                 ClickAction = TogglePaused
             };
+
+            pauseButton.Frame.ContentPadding = transportPadding;
             playTimeStack.Children.Add(pauseButton);
 
             playTimeTextWrapper = new UIElementWrapper()
@@ -538,6 +546,17 @@ namespace ChartPlayer
             ChartPlayerGame.Instance.Plugin.IsMouseVisible = true;
 
             Layout.Current.ShowPopup(songList);
+        }
+        public void ShowOptions()
+        {
+            ChartPlayerGame.Instance.Plugin.IsMouseVisible = true;
+
+            if (songPlayer != null && !songPlayer.Paused)
+            {
+                TogglePaused();
+            }
+
+            Layout.Current.ShowPopup(settingsInterface);
         }
 
         void ToggleNotes()
@@ -1077,6 +1096,31 @@ namespace ChartPlayer
 
             int totalNotes = (chartScene != null) ? chartScene.NumNotesTotal : 0;
             int detectedNotes = (chartScene != null) ? chartScene.NumNotesDetected : 0;
+
+            // Persist the best (highest accuracy) score for this song/instrument.
+            if ((currentSong != null) && (totalNotes > 0))
+            {
+                try
+                {
+                    SongStatsEntry stats = songIndex.GetSongStats(currentSong, currentInstrumentType);
+
+                    float currentPercent = (float)detectedNotes / (float)totalNotes;
+                    float bestPercent = (stats.BestTotalNotes > 0)
+                        ? ((float)stats.BestDetectedNotes / (float)stats.BestTotalNotes)
+                        : -1.0f;
+
+                    if (currentPercent > bestPercent)
+                    {
+                        stats.BestDetectedNotes = detectedNotes;
+                        stats.BestTotalNotes = totalNotes;
+                        songIndex.SaveStats(currentInstrumentType);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Logger.Log("Couldn't save best score: " + ex.Message);
+                }
+            }
 
             endMenu = new EndSongDialog(detectedNotes, totalNotes, currentSong != null ? currentSong.SongName : null,
                 ReplaySong, QuitSong);
