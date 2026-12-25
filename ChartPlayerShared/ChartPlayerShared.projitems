@@ -24,6 +24,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)NoteUtil.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SampleHistory.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Scene3D.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)SongAudioVersion.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SongIndex.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SongListInterface.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SongPlayer.cs" />

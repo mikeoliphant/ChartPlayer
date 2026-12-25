@@ -83,19 +83,6 @@ jobs:
         (( ${#libs[@]} )) || { echo "no AudioDsp native libraries"; exit 1; }
         printf '%s\n' "${libs[@]}"
 
-    # AudioDecode's native library (its C API), which its C# project copies next to AudioDecode.dll, as AudioDsp's does.
-    # Until AudioDecode has NuGet packages.
-    - name: AudioDecode
-      run: |
-        cmake -S Dependencies/AudioDecode -B Dependencies/AudioDecode/build -DCMAKE_BUILD_TYPE=Release
-        cmake --build Dependencies/AudioDecode/build --config Release --parallel
-
-        # One of the two patterns never matches (Windows or Linux)
-        shopt -s nullglob
-        libs=(Dependencies/AudioDecode/build/bin/Release/audiodecode-capi*.dll Dependencies/AudioDecode/build/bin/libaudiodecode-capi*.so)
-        (( ${#libs[@]} )) || { echo "no AudioDecode native library"; exit 1; }
-        printf '%s\n' "${libs[@]}"
-
     - name: Install Inno Setup
       if: runner.os == 'Windows'
       shell: pwsh
@@ -139,8 +126,8 @@ jobs:
 
         cp Packaging/README.txt stage/
 
-    # Every native file in the package (AudioDsp's and AudioDecode's libraries, the adapters, the .NET runtime, the
-    # NuGet packages' libraries) needs at most glibc 2.35, Ubuntu 22.04's: the floor the runner sets. A newer runner or
+    # Every native file in the package (AudioDsp's libraries, the adapters, the .NET runtime, the NuGet packages'
+    # libraries) needs at most glibc 2.35, Ubuntu 22.04's: the floor the runner sets. A newer runner or
     # library would raise it, and that should be a decision, not an accident.
     - name: Linux glibc check
       if: runner.os == 'Linux'
@@ -170,7 +157,7 @@ jobs:
         exit $failed
 
     # The licenses: ChartPlayer's and its third-party notices, those of the NuGet packages with their own (a new one is
-    # added here), AudioDsp's, AudioDecode's, SpeechRecognition's and the .NET runtime's (the application is self-contained)
+    # added here), AudioDsp's, SpeechRecognition's and the .NET runtime's (the application is self-contained)
     - name: Licenses
       run: |
         mkdir -p stage/licenses/ChartPlayer
@@ -189,14 +176,11 @@ jobs:
         package_notices uilayout.opengl UILayout LICENSE THIRD-PARTY-NOTICES.txt
         package_notices audioiosharp AudioIOSharp LICENSE THIRD-PARTY-NOTICES.txt
         package_notices jacksharpcore JackSharpCore LICENSE
+        package_notices audiodecode AudioDecode LICENSE THIRD-PARTY-NOTICES.txt
 
         # AudioDsp, from its submodule
         mkdir -p stage/licenses/AudioDsp
         cp Dependencies/AudioDsp/LICENSE Dependencies/AudioDsp/THIRD-PARTY-NOTICES.txt stage/licenses/AudioDsp/
-
-        # AudioDecode (with libogg and libvorbis), from its submodule
-        mkdir -p stage/licenses/AudioDecode
-        cp Dependencies/AudioDecode/LICENSE Dependencies/AudioDecode/THIRD-PARTY-NOTICES.txt stage/licenses/AudioDecode/
 
         # SpeechRecognition, from its submodule (Vosk, which it brings, is in ChartPlayer's notices)
         mkdir -p stage/licenses/SpeechRecognition

@@ -19,6 +19,10 @@ namespace ChartPlayer
         public float SongLengthSeconds { get; private set; } = 0;
         public SongData Song { get; private set; }
         public SongInstrumentPart SongInstrumentPart { get; private set; }
+        /// <summary>The recording that plays. The notes, beats, sections and vocals are in its time.</summary>
+        public SongAudioVersion AudioVersion { get; private set; }
+        /// <summary>How far the recording is tuned from A440, in cents</summary>
+        public double AudioCentsOffset { get; private set; } = 0;
         public SongInstrumentNotes SongInstrumentNotes { get; private set; }
         public SongDrumNotes SongDrumNotes { get; private set; }
         public SongKeyboardNotes SongKeyboardNotes { get; private set; }
@@ -146,7 +150,7 @@ namespace ChartPlayer
             }
 
             if (tuningMode != ESongTuningMode.None)
-                offset += (double)Song.A440CentsOffset / 100.0;
+                offset += AudioCentsOffset / 100.0;
 
             offset %= 12;
 
@@ -167,10 +171,14 @@ namespace ChartPlayer
             return offset;
         }
 
-        public void SetSong(string songPath, SongData song, SongInstrumentPart part)
+        public void SetSong(string songPath, SongData song, SongInstrumentPart part, SongAudioVersion audioVersion)
         {
             this.Song = song;
             this.SongInstrumentPart = part;
+            this.AudioVersion = audioVersion;
+
+            // The song's is the main audio's
+            AudioCentsOffset = song.A440CentsOffset + audioVersion.CentsOffset;
 
             if (part.InstrumentType == ESongInstrumentType.Drums)
             {
@@ -211,7 +219,7 @@ namespace ChartPlayer
             TuningOffsetSemitones = GetTuningOffsetSemitones(SongTuningMode);
 
             // Where GetTuningOffsetSemitones counts the A440 offset
-            resampleCents = ((SongTuningMode != ESongTuningMode.None) && (part.InstrumentType != ESongInstrumentType.Drums)) ? song.A440CentsOffset : 0;
+            resampleCents = ((SongTuningMode != ESongTuningMode.None) && (part.InstrumentType != ESongInstrumentType.Drums)) ? AudioCentsOffset : 0;
 
             SongInstrumentPart vocalPart = song.InstrumentParts.Where(p => (p.InstrumentType == ESongInstrumentType.Vocals)).Where(p => p.ArrangementName == part.ArrangementName).FirstOrDefault();
 
@@ -227,25 +235,23 @@ namespace ChartPlayer
                 SongVocals = new List<SongVocal>();
             }
 
-            string path = songPath;
-
-            if (!string.IsNullOrEmpty(part.SongAudio))
-            {
-                path = Path.Combine(songPath, part.SongAudio).Replace('\\', Path.DirectorySeparatorChar);
-            }
+            List<string> excludePatterns = new() { "preview.ogg", "crowd.ogg" };
 
             if (MutePartStems)
             {
-                string stem = part.SongStem;
-                string partNameStem = part.InstrumentName + "*.ogg";
-                string partTypeStem = part.InstrumentType.ToString().ToLowerInvariant() + "*.ogg";
+                if (!string.IsNullOrEmpty(part.SongStem))
+                {
+                    excludePatterns.Add(part.SongStem);
+                }
+                else if (audioVersion.IsPartsOwn)
+                {
+                    // Not for other audio, where names can mean something else (Rock Band's "rhythm" is the bass)
+                    excludePatterns.Add(part.InstrumentName + "*.ogg");
+                    excludePatterns.Add(part.InstrumentType.ToString().ToLowerInvariant() + "*.ogg");
+                }
+            }
 
-                audioMixer = new AudioFileMixer(path, stem, partNameStem, partTypeStem, "preview.ogg", "crowd.ogg");
-            }
-            else
-            {
-                audioMixer = new AudioFileMixer(path, "preview.ogg", "crowd.ogg");
-            }
+            audioMixer = new AudioFileMixer(audioVersion.FolderPath, excludePatterns.ToArray());
 
             if (audioMixer == null)
             {
@@ -253,6 +259,9 @@ namespace ChartPlayer
             }
 
             SongLengthSeconds = (float)audioMixer.TotalTime.TotalSeconds;
+
+            if (!audioVersion.IsPartsOwn)
+                MoveToAudioTime();
 
             UpdatePitchShift();
 
@@ -264,6 +273,55 @@ namespace ChartPlayer
             decodeThread = new Thread(new ThreadStart(RunDecode));
             decodeThread.Priority = ThreadPriority.BelowNormal;
             decodeThread.Start();
+        }
+
+        // Moves everything timed from the audio the part was made for to the audio that plays. What falls outside that (an intro
+        // it doesn't have) is dropped.
+        void MoveToAudioTime()
+        {
+            float ToTime(float time) => (float)AudioVersion.ToAudioTime(time);
+            float ToLength(float length) => (float)AudioVersion.ToAudioLength(length);
+            bool IsInAudio(float time) => (time >= 0) && (time < SongLengthSeconds);
+
+            List<SongSection> MoveSections(List<SongSection> sections)
+            {
+                foreach (SongSection section in sections)
+                {
+                    section.StartTime = Math.Clamp(ToTime(section.StartTime), 0, SongLengthSeconds);
+                    section.EndTime = Math.Clamp(ToTime(section.EndTime), 0, SongLengthSeconds);
+                }
+
+                return sections.Where(s => s.EndTime > s.StartTime).ToList();
+            }
+
+            SongStructure.Beats = SongStructure.Beats.Select(b => b with { TimeOffset = ToTime(b.TimeOffset) })
+                .Where(b => IsInAudio(b.TimeOffset)).ToList();
+            SongStructure.Sections = MoveSections(SongStructure.Sections);
+
+            SongVocals = SongVocals.Select(v => v with { TimeOffset = ToTime(v.TimeOffset) }).Where(v => IsInAudio(v.TimeOffset)).ToList();
+
+            // Empty for drums and keys
+            SongInstrumentNotes.Notes = SongInstrumentNotes.Notes.Select(n => n with
+            {
+                TimeOffset = ToTime(n.TimeOffset),
+                TimeLength = ToLength(n.TimeLength),
+                CentsOffsets = n.CentsOffsets?.Select(c => c with { TimeOffset = ToTime(c.TimeOffset) }).ToArray()
+            }).Where(n => IsInAudio(n.TimeOffset)).ToList();
+            SongInstrumentNotes.Sections = MoveSections(SongInstrumentNotes.Sections);
+
+            if (SongDrumNotes != null)
+            {
+                SongDrumNotes.Notes = SongDrumNotes.Notes.Select(n => n with { TimeOffset = ToTime(n.TimeOffset) })
+                    .Where(n => IsInAudio(n.TimeOffset)).ToList();
+                SongDrumNotes.Sections = MoveSections(SongDrumNotes.Sections);
+            }
+
+            if (SongKeyboardNotes != null)
+            {
+                SongKeyboardNotes.Notes = SongKeyboardNotes.Notes.Select(n => n with { TimeOffset = ToTime(n.TimeOffset), TimeLength = ToLength(n.TimeLength) })
+                    .Where(n => IsInAudio(n.TimeOffset)).ToList();
+                SongKeyboardNotes.Sections = MoveSections(SongKeyboardNotes.Sections);
+            }
         }
 
         /// <summary>The pitch ratio the decode applies (below 1 for a song tuned sharp of A440); its length grows by 1 / this.</summary>

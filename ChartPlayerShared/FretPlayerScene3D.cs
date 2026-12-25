@@ -126,7 +126,7 @@ namespace ChartPlayer
 
             stringOffsetSemitones = new double[numStrings];
 
-            double baseOffset = player.Song.A440CentsOffset / 100.0;
+            double baseOffset = player.AudioCentsOffset / 100.0;
 
             if (player.SongTuningMode != ESongTuningMode.None)
             {

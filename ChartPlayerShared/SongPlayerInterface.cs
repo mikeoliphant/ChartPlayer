@@ -26,6 +26,7 @@ namespace ChartPlayer
         SongIndexEntry currentSong;
         ESongInstrumentType currentInstrumentType;
         string currentPartName;
+        string currentAudioName;
         SongSectionInterface sectionInterface;
         ImageElement waveFormDisplay;
         WaveFormRenderer waveFormRenderer;
@@ -707,9 +708,10 @@ namespace ChartPlayer
         {
         }
 
-        public void SetSong(SongIndexEntry song, ESongInstrumentType instrumentType, string partName)
+        /// <summary>audioName: the SongAudioVersion to play, or null for the default</summary>
+        public void SetSong(SongIndexEntry song, ESongInstrumentType instrumentType, string partName, string audioName = null)
         {
-            LoadSong(song, instrumentType, partName, previous: null);
+            LoadSong(song, instrumentType, partName, audioName, previous: null);
         }
 
         /// <summary>
@@ -721,15 +723,16 @@ namespace ChartPlayer
             if ((currentSong == null) || (songPlayer == null))
                 return;
 
-            LoadSong(currentSong, currentInstrumentType, currentPartName, previous: songPlayer);
+            LoadSong(currentSong, currentInstrumentType, currentPartName, currentAudioName, previous: songPlayer);
         }
 
         // With a previous player, a reload: its position, pause and pitch shift carry over, and it isn't counted as a play
-        void LoadSong(SongIndexEntry song, ESongInstrumentType instrumentType, string partName, SongPlayer previous)
+        void LoadSong(SongIndexEntry song, ESongInstrumentType instrumentType, string partName, string audioName, SongPlayer previous)
         {
             currentSong = song;
             currentInstrumentType = instrumentType;
             currentPartName = partName;
+            currentAudioName = audioName;
 
             ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.CurrentInstrument = songList.CurrentInstrument;
             ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.SongListSortColumn = (songList.SongList.CurrentSortColumn != null) ? songList.SongList.CurrentSortColumn.DisplayName : null;
@@ -755,6 +758,10 @@ namespace ChartPlayer
                     part = songData.InstrumentParts.OrderBy(p => p.InstrumentName).Where(p => p.InstrumentType == instrumentType).FirstOrDefault();
                 }
 
+                List<SongAudioVersion> audioVersions = SongAudioVersion.GetVersions(songPath, songData, part);
+
+                SongAudioVersion audioVersion = audioVersions.FirstOrDefault(v => v.Name == audioName) ?? SongAudioVersion.GetDefault(audioVersions);
+
                 songPlayer = new SongPlayer();
 
                 songPlayer.BasePath = songIndex.BasePath;
@@ -765,7 +772,7 @@ namespace ChartPlayer
                 songPlayer.ShiftGuitar = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.TuningShiftByMidi;
                 SetPitchShift((previous != null) ? previous.PitchShiftSemitones : 0);
 
-                songPlayer.SetSong(songPath, songData, part);
+                songPlayer.SetSong(songPath, songData, part, audioVersion);
 
                 UpdateTuningShift();
 

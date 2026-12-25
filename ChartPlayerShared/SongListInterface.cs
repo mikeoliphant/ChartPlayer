@@ -19,6 +19,10 @@ namespace ChartPlayer
 
         SongIndexEntry selectedSong;
 
+        // The selected song's audio (a SongAudioVersion's name): what plays, and what the user chose, if anything
+        string selectedAudio;
+        string chosenAudio;
+
         SongIndex songIndex;
         List<SongIndexEntry> allSongs;
         List<SongIndexEntry> currentSongs;
@@ -30,6 +34,7 @@ namespace ChartPlayer
         TextBlock songAlbumText;
         TextToggleButton songFavoriteButton;
         HorizontalStack tagStack;
+        HorizontalStack audioStack;
         HorizontalStack arrangementStack;
         DialogInputStack buttonInputStack;
         List<(ESongInstrumentType Type, TextButton Button)> instrumentButtons = new List<(ESongInstrumentType, TextButton)>();
@@ -129,10 +134,11 @@ namespace ChartPlayer
             };
             bottomStack.Children.Add(songDisplayStack);
 
+            // As high as the rows beside it with the audio row, so the panel's height is the same for every song
             albumImage = new BackgroundImage
             {
-                DesiredWidth = 192,
-                DesiredHeight = 192
+                DesiredWidth = 200,
+                DesiredHeight = 200
             };
             songDisplayStack.Children.Add(albumImage);
 
@@ -170,6 +176,9 @@ namespace ChartPlayer
 
             songInfoStack.Children.Add(new UIElement { VerticalAlignment = EVerticalAlignment.Stretch });
 
+            audioStack = new HorizontalStack { ChildSpacing = 2 };
+            songInfoStack.Children.Add(audioStack);
+
             arrangementStack = new HorizontalStack { ChildSpacing = 2 };
             songInfoStack.Children.Add(arrangementStack);
 
@@ -204,6 +213,7 @@ namespace ChartPlayer
                             .Add("Click", "Select (again to play)")
                             .Add("Enter", "Play")
                             .Add("Play", "Play that arrangement")
+                            .Add("Audio", "Which recording to play it with")
                             .Add("Lead ... Keys", "Songs for that instrument")
                             .Add("ReScan", "Find new songs"),
                         new HelpSection("Moving through the list")
@@ -561,7 +571,7 @@ namespace ChartPlayer
             {
                 Close();
 
-                SongPlayerInterface.Instance.SetSong(selectedSong, CurrentInstrument, null);
+                SongPlayerInterface.Instance.SetSong(selectedSong, CurrentInstrument, null, selectedAudio);
             }
         }
 
@@ -574,6 +584,7 @@ namespace ChartPlayer
             else
             {
                 selectedSong = currentSongs[index];
+                chosenAudio = null;
 
                 songDisplayStack.Visible = true;
 
@@ -680,6 +691,8 @@ namespace ChartPlayer
 
             var parts = songData.InstrumentParts.Where(p => p.InstrumentType == CurrentInstrument);
 
+            UpdateAudioVersions(songData, parts);
+
             int count = parts.Count();
 
             if (count > 0)
@@ -692,13 +705,59 @@ namespace ChartPlayer
                         {
                             Close();
 
-                            SongPlayerInterface.Instance.SetSong(selectedSong, CurrentInstrument, part.InstrumentName);
+                            SongPlayerInterface.Instance.SetSong(selectedSong, CurrentInstrument, part.InstrumentName, selectedAudio);
                         }
                     });
                 }
             }
 
             UpdateContentLayout();
+        }
+
+        // Shows the audio the song's parts can be played with, if there is a choice
+        void UpdateAudioVersions(SongData songData, IEnumerable<SongInstrumentPart> parts)
+        {
+            audioStack.Children.Clear();
+
+            selectedAudio = null;
+
+            // The one that Play plays: the others have the same audio to choose from, if they line up
+            SongInstrumentPart firstPart = parts.OrderBy(p => p.InstrumentName).FirstOrDefault();
+
+            if (firstPart == null)
+                return;
+
+            List<SongAudioVersion> versions = SongAudioVersion.GetVersions(songIndex.GetSongPath(selectedSong), songData, firstPart);
+
+            if (versions.Count < 2)
+                return;
+
+            SongAudioVersion selected = versions.FirstOrDefault(v => v.Name == chosenAudio) ?? SongAudioVersion.GetDefault(versions);
+
+            selectedAudio = selected.Name;
+
+            audioStack.Children.Add(new TextBlock("Audio:")
+            {
+                VerticalAlignment = EVerticalAlignment.Center
+            });
+
+            foreach (SongAudioVersion version in versions)
+            {
+                TextButton button = new TextButton(version.Name + (version.HasStems ? " (Stems)" : ""))
+                {
+                    IsToggleButton = true,
+                    PressAction = delegate
+                    {
+                        chosenAudio = version.Name;
+
+                        UpdateSelectedSongDisplay();
+                    }
+                };
+
+                button.SetPressed(version == selected);
+
+                audioStack.Children.Add(button);
+            }
         }
 
         void AddTag()
