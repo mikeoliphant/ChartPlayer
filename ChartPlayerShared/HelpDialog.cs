@@ -67,8 +67,8 @@ namespace ChartPlayer
             int totalRows = sections.Sum(s => s.Rows.Count + 1);
             int leftRows = 0;
 
-            VerticalStack left = new VerticalStack() { ChildSpacing = SectionSpacing };
-            VerticalStack right = new VerticalStack() { ChildSpacing = SectionSpacing };
+            VerticalStack left = new VerticalStack() { VerticalAlignment = EVerticalAlignment.Top, ChildSpacing = SectionSpacing };
+            VerticalStack right = new VerticalStack() { VerticalAlignment = EVerticalAlignment.Top, ChildSpacing = SectionSpacing };
 
             columns.Children.Add(left);
             columns.Children.Add(right);

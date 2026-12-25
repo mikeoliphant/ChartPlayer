@@ -190,7 +190,7 @@ namespace ChartPlayer
                 ChildSpacing = 2
             };
 
-            buttonInputStack = new DialogInputStack(this, buttonStack);
+            buttonInputStack = new DialogInputStack(this, buttonStack) { VerticalAlignment = EVerticalAlignment.Top };
             bottomStack.Children.Add(buttonInputStack);
 
             // The instruments: the current one's button stays on

@@ -276,7 +276,7 @@ namespace ChartPlayer
 
                 if (midiNoteColumn == null)
                 {
-                    midiNoteColumn = new VerticalStack() { ChildSpacing = 5 };
+                    midiNoteColumn = new VerticalStack() { VerticalAlignment = EVerticalAlignment.Top, ChildSpacing = 5 };
 
                     midiNoteStack.Children.Add(midiNoteColumn);
                 }
