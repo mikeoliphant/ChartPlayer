@@ -56,6 +56,31 @@ namespace ChartPlayer
         public int TuningMidiMinSemitones { get; set; } = -12;
         public int TuningMidiMaxSemitones { get; set; } = 12;
 
+        public void ApplyToScene(ChartScene3D scene)
+        {
+            if (scene == null)
+                return;
+
+            scene.LeftyMode = LeftyMode;
+            scene.ShowGrid = ShowGrid;
+            scene.ShowNotes = ShowNotes;
+
+            if (scene is FretPlayerScene3D fretScene)
+            {
+                scene.NoteDisplaySeconds = NoteDisplaySeconds;
+                fretScene.HighwayCamera.Mode = HighwayCameraMode;
+                fretScene.EffectStack.ApplyConfigs(VisualEffects ?? VisualEffectStack.CreateDefaultConfigs());
+            }
+            else if (scene is KeysPlayerScene3D)
+            {
+                scene.NoteDisplaySeconds = KeysNoteDisplaySeconds;
+            }
+            else
+            {
+                scene.NoteDisplaySeconds = DrumsNoteDisplaySeconds;
+            }
+        }
+
         /// <summary>The CC value for a shift in semitones, over the receiving parameter's range.</summary>
         public int GetTuningMidiValue(int semitones)
         {
@@ -287,14 +312,7 @@ namespace ChartPlayer
             // Revert the immediately-applied visual settings if the user cancels
             if (ChartPlayerGame.Instance.Scene3D is ChartScene3D scene)
             {
-                scene.ShowGrid = oldSettings.ShowGrid;
-                scene.ShowNotes = oldSettings.ShowNotes;
-
-                if (scene is FretPlayerScene3D fretScene)
-                {
-                    fretScene.HighwayCamera.Mode = oldSettings.HighwayCameraMode;
-                    fretScene.EffectStack.ApplyConfigs(oldSettings.VisualEffects);
-                }
+                oldSettings.ApplyToScene(scene);
             }
         }
 
