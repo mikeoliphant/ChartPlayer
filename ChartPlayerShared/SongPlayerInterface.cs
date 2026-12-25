@@ -20,8 +20,6 @@ namespace ChartPlayer
         public float LoopMarkerEndSecond { get; set; } = -1;
 
         SongListDisplay songList = new SongListDisplay();
-        VerticalStack topStack;
-        VerticalStack bottomVstack;
         SongIndex songIndex;
 
         SongPlayer songPlayer;
@@ -86,6 +84,8 @@ namespace ChartPlayer
         string globalOptionsFile;
 
         string songBasePath = null;
+        VerticalStack topStack;
+        VerticalStack bottomVstack;
 
         public SongPlayerInterface()
         {
@@ -526,11 +526,18 @@ namespace ChartPlayer
 
             playTimeStack.Children.Add(songLengthText = new TextBlock("0:00") { VerticalAlignment = EVerticalAlignment.Center });
 
+            // No song is loaded yet: keep the player chrome hidden until one is chosen
+            if (topStack != null) topStack.Visible = false;
+            if (bottomVstack != null) bottomVstack.Visible = false;
+
             ShowSongs();
         }
 
         void ShowSongs()
         {
+            if (topStack != null) topStack.Visible = false;
+            if (bottomVstack != null) bottomVstack.Visible = false;
+
             if (songIndex.Songs.Count == 0)
             {
                 Logger.Log("No songs found - rescanning");
@@ -545,8 +552,10 @@ namespace ChartPlayer
 
             ChartPlayerGame.Instance.Plugin.IsMouseVisible = true;
 
+            songList.ResetSongSelection();
             Layout.Current.ShowPopup(songList);
         }
+
         public void ShowOptions()
         {
             ChartPlayerGame.Instance.Plugin.IsMouseVisible = true;
@@ -731,6 +740,9 @@ namespace ChartPlayer
         // With a previous player, a reload: its position, pause and pitch shift carry over, and it isn't counted as a play
         void LoadSong(SongIndexEntry song, ESongInstrumentType instrumentType, string partName, SongPlayer previous)
         {
+            if (topStack != null) topStack.Visible = true;
+            if (bottomVstack != null) bottomVstack.Visible = true;
+
             HideEndSongMenu();
 
             currentSong = song;

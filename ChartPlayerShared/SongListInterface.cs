@@ -580,6 +580,7 @@ namespace ChartPlayer
 
         public virtual void Opened()
         {
+            CloseSongDetails();
             midiHandlerBak = ChartPlayerGame.Instance.Plugin.MidiHandler;
 
             ChartPlayerGame.Instance.Plugin.MidiHandler = this;
@@ -1014,16 +1015,21 @@ namespace ChartPlayer
             }
 
             SongData data = songIndex.GetSongData(song);
-            VerticalStack actionStack = new VerticalStack
+            HorizontalStack actionStack = new HorizontalStack
             {
                 HorizontalAlignment = EHorizontalAlignment.Stretch,
-                ChildSpacing = 5
+                ChildSpacing = 8
             };
             foreach (SongInstrumentPart part in data.InstrumentParts.Where(p => p.InstrumentType == CurrentInstrument))
             {
                 string partName = part.InstrumentName;
                 actionStack.Children.Add(new TextButton("Play" + (string.IsNullOrEmpty(partName) ? "" : " \"" + partName + "\""))
                 {
+                    HorizontalAlignment = EHorizontalAlignment.Stretch,
+                    DesiredHeight = 46,
+                    Padding = new LayoutPadding(16, 10),
+                    TextColor = theme.Text,
+                    BackgroundColor = theme.Accent,
                     ClickAction = delegate
                     {
                         Close();
@@ -1033,17 +1039,36 @@ namespace ChartPlayer
             }
             actionStack.Children.Add(new TextButton("Back")
             {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                DesiredHeight = 46,
+                Padding = new LayoutPadding(16, 10),
+                TextColor = theme.Text,
+                BackgroundColor = ChartPlayerGame.PanelBackgroundColorLight,
                 ClickAction = delegate
                 {
-                    selectedSong = null;
-                    songDetailsPanel.Visible = false;
-                    if (tunerCorner != null)
-                        tunerCorner.Visible = false;
+                    CloseSongDetails();
                 }
             });
             songDetailsContent.Children.Add(actionStack);
             songDetailsContent.UpdateContentLayout();
             songSelectionArea.UpdateContentLayout();
+            UpdateContentLayout();
+        }
+
+        public void ResetSongSelection()
+        {
+            CloseSongDetails();
+        }
+
+        void CloseSongDetails()
+        {
+            selectedSong = null;
+            if (songDetailsPanel != null)
+                songDetailsPanel.Visible = false;
+            if (tunerCorner != null)
+                tunerCorner.Visible = false;
+            if (songSelectionArea != null)
+                songSelectionArea.UpdateContentLayout();
             UpdateContentLayout();
         }
 
