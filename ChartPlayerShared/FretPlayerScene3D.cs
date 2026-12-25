@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Drawing;
@@ -19,11 +20,17 @@ namespace ChartPlayer
 
         const float MinSpanFrets = 5.0f;
         const float MarginFrets = 1.0f;
-        const float PositionDampingRate = 4.0f;
-        const float DistanceDampingRate = 3.0f;
+        const float PositionSmoothTime = 0.85f;
+        const float DistanceSmoothTime = 1.10f;
+        const float PositionDeadzoneFrets = 0.75f;
+        const float DistanceDeadzone = 1.0f;
 
         float targetCameraDistance = 75;
+        float smoothedTargetPositionFret = 4;
+        float smoothedTargetDistance = 75;
         float positionFret = 4;
+        float positionVelocity = 0;
+        float distanceVelocity = 0;
 
         public FretCamera()
         {
@@ -39,11 +46,21 @@ namespace ChartPlayer
             return (float.IsNaN(value) || float.IsInfinity(value)) ? fallback : value;
         }
 
+        static float SmoothDamp(float current, float target, ref float velocity, float smoothTime, float deltaTime)
+        {
+            smoothTime = Math.Max(0.0001f, smoothTime);
+            float omega = 2.0f / smoothTime;
+            float x = omega * deltaTime;
+            float exp = 1.0f / (1.0f + x + (0.48f * x * x) + (0.235f * x * x * x));
+            float change = current - target;
+            float temp = (velocity + (omega * change)) * deltaTime;
+            velocity = (velocity - (omega * temp)) * exp;
+            return target + ((change + temp) * exp);
+        }
+
         public void Update(float minFret, float maxFret, float targetFocusFret, float focusZ, float deltaSeconds, bool snapImmediately)
         {
             float clampedDt = Math.Clamp(SafeFinite(deltaSeconds, 0.016f), 0.0f, 0.1f);
-            float posAlpha = snapImmediately ? 1.0f : (1.0f - MathF.Exp(-PositionDampingRate * clampedDt));
-            float distAlpha = snapImmediately ? 1.0f : (1.0f - MathF.Exp(-DistanceDampingRate * clampedDt));
 
             float desiredMin;
             float desiredMax;
@@ -53,15 +70,11 @@ namespace ChartPlayer
                 case EHighwayCameraMode.FullNeck:
                     desiredMin = 0.0f;
                     desiredMax = 24.0f;
-                    posAlpha = 1.0f;
-                    distAlpha = 1.0f;
                     break;
 
                 case EHighwayCameraMode.FixedAnchor:
                     desiredMin = Math.Clamp(SafeFinite(FixedMinFret, 1.0f), 0.0f, 23.0f);
                     desiredMax = Math.Clamp(SafeFinite(FixedMaxFret, 12.0f), desiredMin + MinSpanFrets, 24.0f);
-                    posAlpha = 1.0f;
-                    distAlpha = 1.0f;
                     break;
 
                 default:
@@ -89,18 +102,47 @@ namespace ChartPlayer
             }
 
             float fretDist = Math.Max(0.0f, (desiredMax - desiredMin) - 10.0f);
-            targetCameraDistance = 65.0f + (Math.Max(fretDist, 4.0f) * 3.0f);
+            float rawTargetDistance = 65.0f + (Math.Max(fretDist, 4.0f) * 3.0f);
 
-            float targetPositionFret = (desiredMin + desiredMax) * 0.5f;
+            float rawTargetPositionFret = (desiredMin + desiredMax) * 0.5f;
             if (Mode == EHighwayCameraMode.Dynamic)
             {
-                targetPositionFret = Math.Clamp(targetPositionFret, Math.Max(0.0f, targetFocusFret - 3.0f), targetFocusFret + 5.0f);
+                rawTargetPositionFret = Math.Clamp(rawTargetPositionFret, Math.Max(0.0f, targetFocusFret - 3.0f), targetFocusFret + 5.0f);
             }
 
-            targetPositionFret = Math.Clamp(SafeFinite(targetPositionFret, 4.0f), 2.5f, 22.0f);
+            rawTargetPositionFret = Math.Clamp(SafeFinite(rawTargetPositionFret, 4.0f), 2.5f, 22.0f);
+            rawTargetDistance = SafeFinite(rawTargetDistance, 77.0f);
 
-            positionFret = SafeFinite(positionFret + ((targetPositionFret - positionFret) * posAlpha), targetPositionFret);
-            CameraDistance = SafeFinite(CameraDistance + ((targetCameraDistance - CameraDistance) * distAlpha), targetCameraDistance);
+            if (snapImmediately)
+            {
+                smoothedTargetPositionFret = rawTargetPositionFret;
+                smoothedTargetDistance = rawTargetDistance;
+                positionFret = rawTargetPositionFret;
+                CameraDistance = rawTargetDistance;
+                positionVelocity = 0.0f;
+                distanceVelocity = 0.0f;
+            }
+            else
+            {
+                // Apply deadzone in Dynamic mode so tiny note-window churn doesn't creep the camera
+                if (Mode != EHighwayCameraMode.Dynamic || Math.Abs(rawTargetPositionFret - smoothedTargetPositionFret) > PositionDeadzoneFrets)
+                    smoothedTargetPositionFret = rawTargetPositionFret;
+
+                if (Mode != EHighwayCameraMode.Dynamic || Math.Abs(rawTargetDistance - smoothedTargetDistance) > DistanceDeadzone)
+                    smoothedTargetDistance = rawTargetDistance;
+
+                float posSmooth = (Mode == EHighwayCameraMode.Dynamic) ? PositionSmoothTime : 0.45f;
+                float distSmooth = (Mode == EHighwayCameraMode.Dynamic) ? DistanceSmoothTime : 0.45f;
+
+                positionFret = SafeFinite(
+                    SmoothDamp(positionFret, smoothedTargetPositionFret, ref positionVelocity, posSmooth, clampedDt),
+                    smoothedTargetPositionFret);
+                CameraDistance = SafeFinite(
+                    SmoothDamp(CameraDistance, smoothedTargetDistance, ref distanceVelocity, distSmooth, clampedDt),
+                    smoothedTargetDistance);
+            }
+
+            targetCameraDistance = smoothedTargetDistance;
 
             float safeFov = SafeFinite(FieldOfView, (float)Math.PI / 4.0f);
             FieldOfView = Math.Clamp(safeFov, 0.35f, 1.4f);
@@ -142,7 +184,7 @@ namespace ChartPlayer
         int prevActiveHandFret = -1;
         float lastAnchorShiftTime = -10f;
         float prevSongTime = float.NaN;
-        DateTime lastFrameUtc = DateTime.MinValue;
+        long lastFrameTimestamp = 0;
         float frameDeltaSeconds = 0.016f;
         int currentStreak = 0;
         bool hasLoggedDrawError = false;
@@ -388,16 +430,17 @@ namespace ChartPlayer
 
         public override void Draw()
         {
-            DateTime nowUtc = DateTime.UtcNow;
-            if (lastFrameUtc == DateTime.MinValue)
+            long nowTimestamp = Stopwatch.GetTimestamp();
+            if (lastFrameTimestamp == 0)
             {
                 frameDeltaSeconds = 0.016f;
             }
             else
             {
-                frameDeltaSeconds = Math.Clamp((float)(nowUtc - lastFrameUtc).TotalSeconds, 0.0f, 0.1f);
+                double elapsed = (double)(nowTimestamp - lastFrameTimestamp) / Stopwatch.Frequency;
+                frameDeltaSeconds = Math.Clamp((float)elapsed, 0.0f, 0.1f);
             }
-            lastFrameUtc = nowUtc;
+            lastFrameTimestamp = nowTimestamp;
 
             base.Draw();
         }
