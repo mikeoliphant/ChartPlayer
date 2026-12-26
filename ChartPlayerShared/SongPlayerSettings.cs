@@ -35,7 +35,7 @@ namespace ChartPlayer
         public bool ShowGrid { get; set; } = true;
         public bool ShowNotes { get; set; } = true;
         public EHighwayCameraMode HighwayCameraMode { get; set; } = EHighwayCameraMode.Dynamic;
-        public List<VisualEffectConfig> VisualEffects { get; set; } = VisualEffectStack.CreateDefaultConfigs();
+        public List<VisualEffectConfig> VisualEffects { get; set; }
         public float NoteDisplaySeconds { get; set; } = 3;
         public float DrumsNoteDisplaySeconds { get; set; } = 3;
         public float KeysNoteDisplaySeconds { get; set; } = 3;
@@ -75,7 +75,8 @@ namespace ChartPlayer
             {
                 scene.NoteDisplaySeconds = NoteDisplaySeconds;
                 fretScene.HighwayCamera.Mode = HighwayCameraMode;
-                fretScene.EffectStack.ApplyConfigs(VisualEffects ?? VisualEffectStack.CreateDefaultConfigs());
+                VisualEffects = VisualEffectStack.NormalizeConfigs(VisualEffects);
+                fretScene.EffectStack.ApplyConfigs(VisualEffects);
             }
             else if (scene is KeysPlayerScene3D)
             {
@@ -566,8 +567,7 @@ namespace ChartPlayer
             {
                 if (property.Name == nameof(SongPlayerSettings.VisualEffects))
                 {
-                    var sourceList = fromSettings.VisualEffects ?? VisualEffectStack.CreateDefaultConfigs();
-                    toSettings.VisualEffects = sourceList.Select(e => e.Clone()).ToList();
+                    toSettings.VisualEffects = VisualEffectStack.NormalizeConfigs(fromSettings.VisualEffects);
                     continue;
                 }
 
@@ -596,11 +596,14 @@ namespace ChartPlayer
 
         void RestoreDefault()
         {
-            newSettings = SongPlayerInterface.Instance.LoadDefaultOptions();
+            SongPlayerSettings defaults = SongPlayerInterface.Instance.LoadDefaultOptions();
+            SongPlayerSettingsInterface replacement = new SongPlayerSettingsInterface(defaults)
+            {
+                ApplyAction = ApplyAction
+            };
 
-            UpdateDisplay();
-
-            Layout.Current.UpdateLayout();
+            Layout.Current.ClosePopup(this);
+            Layout.Current.ShowPopup(replacement);
         }
 
         void SelectSongPath()

@@ -14,6 +14,7 @@ namespace ChartPlayer
         public VisualEffectsSettingsPanel(SongPlayerSettings settings)
         {
             this.settings = settings;
+            this.settings.VisualEffects = VisualEffectStack.NormalizeConfigs(settings.VisualEffects);
             ChildSpacing = 10;
             HorizontalAlignment = EHorizontalAlignment.Stretch;
 

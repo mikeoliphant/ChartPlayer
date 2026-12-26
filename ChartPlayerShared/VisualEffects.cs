@@ -174,6 +174,22 @@ namespace ChartPlayer
             };
         }
 
+        public static List<VisualEffectConfig> NormalizeConfigs(IEnumerable<VisualEffectConfig> configs)
+        {
+            if (configs == null)
+                return CreateDefaultConfigs();
+
+            List<VisualEffectConfig> normalized = new List<VisualEffectConfig>();
+            HashSet<string> ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (VisualEffectConfig config in configs)
+            {
+                if (config != null && !string.IsNullOrWhiteSpace(config.Id) && ids.Add(config.Id))
+                    normalized.Add(config.Clone());
+            }
+
+            return normalized;
+        }
+
         public static IVisualEffect CreateById(string effectId)
         {
             if (string.IsNullOrEmpty(effectId))

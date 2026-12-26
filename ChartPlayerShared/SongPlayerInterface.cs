@@ -707,8 +707,12 @@ namespace ChartPlayer
             if (settings == null)
             {
                 settings = new SongPlayerSettings();
-
+                settings.VisualEffects = VisualEffectStack.NormalizeConfigs(settings.VisualEffects);
                 SaveDefaultOptions(settings);
+            }
+            else
+            {
+                settings.VisualEffects = VisualEffectStack.NormalizeConfigs(settings.VisualEffects);
             }
 
             return settings;
@@ -716,6 +720,7 @@ namespace ChartPlayer
 
         public void SaveDefaultOptions(SongPlayerSettings settings)
         {
+            settings.VisualEffects = VisualEffectStack.NormalizeConfigs(settings.VisualEffects);
             XmlSerializer serializer = new XmlSerializer(typeof(SongPlayerSettings));
 
             try
