@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -6,9 +6,9 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Xml.Serialization;
 using UILayout;
-using System.Numerics;
 using SongFormat;
 using AudioPlugSharp;
+using System.Numerics;
 
 namespace ChartPlayer
 {
@@ -16,8 +16,13 @@ namespace ChartPlayer
     {
         public static SongPlayerInterface Instance { get; private set; }
 
+        public const float LoopLeadInSeconds = 0.5f;
+        public const float LoopEndPauseSeconds = 0.2f;
+
         public float LoopMarkerStartSecond { get; set; } = -1;
         public float LoopMarkerEndSecond { get; set; } = -1;
+
+        long loopPauseUntilTimestamp = 0;
 
         SongListDisplay songList = new SongListDisplay();
         SongIndex songIndex;
@@ -58,6 +63,9 @@ namespace ChartPlayer
         int lastTotalNotes = -1;
         int lastDetectedNotes = -1;
 
+        bool endMenuShown = false;
+        EndSongDialog endMenu;
+
         bool needSeek = false;
         float seekSecs = 0;
 
@@ -83,6 +91,8 @@ namespace ChartPlayer
         string globalOptionsFile;
 
         string songBasePath = null;
+        VerticalStack topStack;
+        VerticalStack bottomVstack;
 
         public SongPlayerInterface()
         {
@@ -109,7 +119,7 @@ namespace ChartPlayer
             {
                 songList.SetCurrentInstrument(ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.CurrentInstrument);
                 songList.SongList.SetSortColumn(ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.SongListSortColumn);
-                songList.SongList.CurrentSortReverse = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.SongListSortReversed;
+                songList.SetSortDirection(ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.SongListSortReversed);
             }
 
             ChartPlayerGame.Instance.Scale = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.InterfaceSize;
@@ -135,7 +145,7 @@ namespace ChartPlayer
 
             songList.SetSongIndex(songIndex);
 
-            VerticalStack topStack = new VerticalStack()
+            topStack = new VerticalStack()
             {
                 HorizontalAlignment = EHorizontalAlignment.Stretch,
                 VerticalAlignment = EVerticalAlignment.Top,
@@ -174,7 +184,7 @@ namespace ChartPlayer
             };
             topStack.Children.Add(vocalText);
 
-            VerticalStack bottomVstack = new VerticalStack()
+            bottomVstack = new VerticalStack()
             {
                 HorizontalAlignment = EHorizontalAlignment.Stretch,
                 VerticalAlignment = EVerticalAlignment.Bottom,
@@ -304,7 +314,7 @@ namespace ChartPlayer
                         new HelpSection("Song outline (top)")
                             .Add("Click", "Go to a section")
                             .Add("Shift+click", "Go to that point")
-                            .Add("Double-click", "Loop a section, or stop"),
+                            .Add("Double-click", "Set loop start / end at cursor"),
                         new HelpSection("Looping")
                             .Add("[", "Loop start (set / clear)")
                             .Add("]", "Loop end (set / clear)"),
@@ -487,6 +497,10 @@ namespace ChartPlayer
                 }
             };
 
+            // More room around the icon than an image button's frame gives, closer to the text buttons
+            LayoutPadding transportPadding = new LayoutPadding(10, 6);
+
+            rewindButton.Frame.ContentPadding = transportPadding;
             playTimeStack.Children.Add(rewindButton);
 
             pauseButton = new ImageToggleButton(Icons.Play, Icons.Pause)
@@ -494,6 +508,8 @@ namespace ChartPlayer
                 VerticalAlignment = EVerticalAlignment.Center,
                 ClickAction = TogglePaused
             };
+
+            pauseButton.Frame.ContentPadding = transportPadding;
             playTimeStack.Children.Add(pauseButton);
 
             playTimeTextWrapper = new UIElementWrapper()
@@ -527,6 +543,10 @@ namespace ChartPlayer
 
             voiceControl = new SongVoiceControl(this, songList);
 
+            // No song is loaded yet: keep the player chrome hidden until one is chosen
+            if (topStack != null) topStack.Visible = false;
+            if (bottomVstack != null) bottomVstack.Visible = false;
+
             ShowSongs();
         }
 
@@ -537,6 +557,9 @@ namespace ChartPlayer
 
         public void ShowSongs()
         {
+            if (topStack != null) topStack.Visible = false;
+            if (bottomVstack != null) bottomVstack.Visible = false;
+
             if (songIndex.Songs.Count == 0)
             {
                 Logger.Log("No songs found - rescanning");
@@ -551,7 +574,20 @@ namespace ChartPlayer
 
             ChartPlayerGame.Instance.Plugin.IsMouseVisible = true;
 
+            songList.ResetSongSelection();
             Layout.Current.ShowPopup(songList);
+        }
+
+        public void ShowOptions()
+        {
+            ChartPlayerGame.Instance.Plugin.IsMouseVisible = true;
+
+            if (songPlayer != null && !songPlayer.Paused)
+            {
+                TogglePaused();
+            }
+
+            Layout.Current.ShowPopup(settingsInterface);
         }
 
         void ToggleNotes()
@@ -729,6 +765,11 @@ namespace ChartPlayer
         // With a previous player, a reload: its position, pause and pitch shift carry over, and it isn't counted as a play
         void LoadSong(SongIndexEntry song, ESongInstrumentType instrumentType, string partName, string audioName, SongPlayer previous)
         {
+            if (topStack != null) topStack.Visible = true;
+            if (bottomVstack != null) bottomVstack.Visible = true;
+
+            HideEndSongMenu();
+
             currentSong = song;
             currentInstrumentType = instrumentType;
             currentPartName = partName;
@@ -797,40 +838,32 @@ namespace ChartPlayer
                 sectionInterface.SetSongPlayer(songPlayer);
 
                 vocalText.SongPlayer = songPlayer;
+                SongPlayerSettings settings = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings;
+
                 if (part.InstrumentType == ESongInstrumentType.Drums)
                 {
-                    ChartPlayerGame.Instance.Scene3D = new DrumPlayerScene3D(songPlayer)
-                    {
-                        LeftyMode = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.LeftyMode,
-                        NoteDisplaySeconds = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.DrumsNoteDisplaySeconds
-                    };
-
+                    ChartPlayerGame.Instance.Scene3D = new DrumPlayerScene3D(songPlayer);
                     tunerButton.Visible = false;
                 }
                 else if (part.InstrumentType == ESongInstrumentType.Keys)
                 {
-                    ChartPlayerGame.Instance.Scene3D = new KeysPlayerScene3D(songPlayer)
-                    {
-                        LeftyMode = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.LeftyMode,
-                        NoteDisplaySeconds = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.KeysNoteDisplaySeconds
-                    };
-
+                    ChartPlayerGame.Instance.Scene3D = new KeysPlayerScene3D(songPlayer);
                     tunerButton.Visible = false;
                 }
                 else
                 {
-                    ChartPlayerGame.Instance.Scene3D = new FretPlayerScene3D(songPlayer)
+                    FretPlayerScene3D fretScene = new FretPlayerScene3D(songPlayer)
                     {
-                        LeftyMode = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.LeftyMode,
-                        NoteDisplaySeconds = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.NoteDisplaySeconds,
-                        DetectSemitoneOffset = (ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.BassUsingGuitar && (part.InstrumentType == ESongInstrumentType.BassGuitar)) ? 12 : 0
+                        DetectSemitoneOffset = (settings.BassUsingGuitar && (part.InstrumentType == ESongInstrumentType.BassGuitar)) ? 12 : 0,
+                        DisplayNotes = !hideNotesButton.IsPressed,
+                        CapoFret = part.CapoFret
                     };
 
-                    (ChartPlayerGame.Instance.Scene3D as FretPlayerScene3D).DisplayNotes = !hideNotesButton.IsPressed;
-                    (ChartPlayerGame.Instance.Scene3D as FretPlayerScene3D).CapoFret = part.CapoFret;
-
+                    ChartPlayerGame.Instance.Scene3D = fretScene;
                     tunerButton.Visible = true;
                 }
+
+                settings.ApplyToScene(ChartPlayerGame.Instance.Scene3D as ChartScene3D);
 
                 if (previous != null)
                 {
@@ -839,8 +872,7 @@ namespace ChartPlayer
                 else
                 {
                     // A new song: the last one's repeat section doesn't apply (a reload keeps it)
-                    LoopMarkerStartSecond = -1;
-                    LoopMarkerEndSecond = -1;
+                    ClearLoopMarkers();
 
                     SongStatsEntry stats = songIndex.GetSongStats(song, songList.CurrentInstrument);
 
@@ -900,6 +932,18 @@ namespace ChartPlayer
             }
         }
 
+        public void ClearLoopMarkers()
+        {
+            LoopMarkerStartSecond = -1;
+            LoopMarkerEndSecond = -1;
+            loopPauseUntilTimestamp = 0;
+        }
+
+        public float GetLoopLeadInStart()
+        {
+            return Math.Max(0.0f, LoopMarkerStartSecond - LoopLeadInSeconds);
+        }
+
 #if WINDOWS
         [DllImport("kernel32.dll")]
         public static extern uint SetThreadExecutionState(uint esFlags);
@@ -922,7 +966,7 @@ namespace ChartPlayer
 
             if (inputManager.WasClicked("Exit", this))
             {
-                ShowSongs();
+                ShowExitMenu();
             }
 
             Vector2 mousePosition = inputManager.MousePosition;
@@ -970,6 +1014,7 @@ namespace ChartPlayer
 
         public void ToggleLoopStart(float second)
         {
+            loopPauseUntilTimestamp = 0;
             if (LoopMarkerStartSecond == -1)
             {
                 if ((LoopMarkerEndSecond == -1) || (LoopMarkerEndSecond > second))
@@ -1098,12 +1143,127 @@ namespace ChartPlayer
 
         public void TogglePaused()
         {
+            loopPauseUntilTimestamp = 0;
             if (songPlayer != null)
             {
                 songPlayer.Paused = !songPlayer.Paused;
             }
 
             pauseButton.SetPressed(songPlayer.Paused);
+        }
+
+        // The exit menu, shown when Escape is pressed in the song: restart the song from the start, or quit it,
+        // coming back to the song list
+        void ShowExitMenu()
+        {
+            Pause();
+
+            List<MenuItem> items = new List<MenuItem>();
+
+            items.Add(new ContextMenuItem()
+            {
+                Text = "Restart",
+                SelectAction = ReplaySong
+            });
+
+            items.Add(new ContextMenuItem()
+            {
+                Text = "Quit",
+                SelectAction = QuitSong
+            });
+
+            Menu menu = new Menu(items);
+
+            Layout.Current.ShowPopup(menu, ContentBounds.Center);
+        }
+
+        // The end menu, shown when the song reaches its end: its score is the final accuracy, and replay restarts
+        // the song from the start, quit returns to the song list
+        void ShowEndSongMenu()
+        {
+            ChartScene3D chartScene = (ChartPlayerGame.Instance.Scene3D as ChartScene3D);
+
+            int totalNotes = (chartScene != null) ? chartScene.NumNotesTotal : 0;
+            int detectedNotes = (chartScene != null) ? chartScene.NumNotesDetected : 0;
+
+            // Persist the best (highest accuracy) score for this song/instrument.
+            if ((currentSong != null) && (totalNotes > 0))
+            {
+                try
+                {
+                    SongStatsEntry stats = songIndex.GetSongStats(currentSong, currentInstrumentType);
+
+                    float currentPercent = (float)detectedNotes / (float)totalNotes;
+                    float bestPercent = (stats.BestTotalNotes > 0)
+                        ? ((float)stats.BestDetectedNotes / (float)stats.BestTotalNotes)
+                        : -1.0f;
+
+                    if (currentPercent > bestPercent)
+                    {
+                        stats.BestDetectedNotes = detectedNotes;
+                        stats.BestTotalNotes = totalNotes;
+                        songIndex.SaveStats(currentInstrumentType);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Logger.Log("Couldn't save best score: " + ex.Message);
+                }
+            }
+
+            endMenu = new EndSongDialog(detectedNotes, totalNotes, currentSong != null ? currentSong.SongName : null,
+                ReplaySong, QuitSong);
+
+            endMenuShown = true;
+
+            ChartPlayerGame.Instance.Plugin.IsMouseVisible = true;
+
+            Layout.Current.ShowPopup(endMenu);
+        }
+
+        void HideEndSongMenu()
+        {
+            if (endMenu != null)
+            {
+                Layout.Current.ClosePopup(endMenu);
+            }
+
+            endMenuShown = false;
+
+            endMenu = null;
+        }
+
+        void ReplaySong()
+        {
+            if (songPlayer != null)
+            {
+                if (songPlayer.Paused)
+                    TogglePaused();
+
+                songPlayer.SeekTime(0);
+            }
+
+            HideEndSongMenu();
+        }
+
+        void QuitSong()
+        {
+            HideEndSongMenu();
+
+            Pause();
+
+            // Stop the song's playback and release its resources before returning to the song list
+            if (songPlayer != null)
+            {
+                songPlayer.Paused = true;
+            }
+
+            if (ChartPlayerGame.Instance.Scene3D != null)
+            {
+                ChartPlayerGame.Instance.Scene3D.Stop();
+            }
+
+            ShowSongs();
         }
 
         void ApplySettings(SongPlayerSettings settings)
@@ -1128,12 +1288,7 @@ namespace ChartPlayer
                 UpdateTuningShift();
             }
 
-            if ((ChartPlayerGame.Instance.Scene3D as ChartScene3D) != null)
-            {
-                (ChartPlayerGame.Instance.Scene3D as ChartScene3D).LeftyMode = ChartPlayerGame.Instance.Plugin.ChartPlayerSaveState.SongPlayerSettings.LeftyMode;
-
-                (ChartPlayerGame.Instance.Scene3D as ChartScene3D).NoteDisplaySeconds = (ChartPlayerGame.Instance.Scene3D is FretPlayerScene3D) ? settings.NoteDisplaySeconds : settings.DrumsNoteDisplaySeconds;
-            }
+            settings.ApplyToScene(ChartPlayerGame.Instance.Scene3D as ChartScene3D);
 
             // Check if song path changed
             if (settings.SongPath != songBasePath)
@@ -1167,17 +1322,103 @@ namespace ChartPlayer
             }
         }
 
-        public void CheckLoopMarkers()       
+        public void CheckLoopMarkers()
         {
-            if (LoopMarkerStartSecond != -1 && LoopMarkerEndSecond != -1)
+            if (LoopMarkerStartSecond == -1 || LoopMarkerEndSecond == -1 || LoopMarkerEndSecond <= LoopMarkerStartSecond)
             {
-                if (songPlayer.CurrentSecond > LoopMarkerEndSecond)
+                loopPauseUntilTimestamp = 0;
+                return;
+            }
+
+            if (loopPauseUntilTimestamp > 0)
+            {
+                if (System.Diagnostics.Stopwatch.GetTimestamp() >= loopPauseUntilTimestamp)
                 {
-                    SeekTime(LoopMarkerStartSecond);
+                    loopPauseUntilTimestamp = 0;
+                    SeekTime(GetLoopLeadInStart());
+
+                    if (songPlayer.Paused)
+                    {
+                        songPlayer.Paused = false;
+                        pauseButton.SetPressed(false);
+                    }
                 }
-            }           
+
+                return;
+            }
+
+            if (!songPlayer.Paused && songPlayer.CurrentSecond >= LoopMarkerEndSecond)
+            {
+                songPlayer.Paused = true;
+                pauseButton.SetPressed(true);
+                loopPauseUntilTimestamp = System.Diagnostics.Stopwatch.GetTimestamp() +
+                    (long)(LoopEndPauseSeconds * System.Diagnostics.Stopwatch.Frequency);
+            }
         }
 
+        
+        List<int> lastStringOffsets;
+        float lastA440CentsOffset = float.NaN;
+        float lastSemitoneOffset = float.NaN;
+        bool lastIsBass;
+
+        public void SyncTunerWithSongPlayer(SongPlayer songPlayer)
+        {
+            SongInstrumentPart part = songPlayer?.SongInstrumentPart;
+            SongData song = songPlayer?.Song;
+
+            if ((part == null) ||
+                (song == null) ||
+                (part.InstrumentType == ESongInstrumentType.Drums) ||
+                (part.InstrumentType == ESongInstrumentType.Keys) ||
+                (part.InstrumentType == ESongInstrumentType.Vocals))
+            {
+                if (!float.IsNaN(lastA440CentsOffset))
+                {
+                    tunerInterface.ClearSongTuning();
+                    lastStringOffsets = null;
+                    lastA440CentsOffset = float.NaN;
+                    lastSemitoneOffset = float.NaN;
+                }
+                return;
+            }
+
+            List<int> offsets = part.Tuning?.StringSemitoneOffsets;
+            bool isBass = ((offsets != null) && (offsets.Count == 4)) ||
+                part.InstrumentType.ToString().Contains("Bass", StringComparison.OrdinalIgnoreCase);
+
+            float a440Cents;
+            float semitoneOffset;
+
+            if (songPlayer.SongTuningMode == ESongTuningMode.None)
+            {
+                a440Cents = (float)song.A440CentsOffset;
+                semitoneOffset = 0;
+            }
+            else
+            {
+                a440Cents = 0;
+                semitoneOffset = (float)(
+                    songPlayer.PitchShiftSemitones -
+                    songPlayer.TuningOffsetSemitones +
+                    (song.A440CentsOffset / 100.0));
+            }
+
+            bool changed =
+                !ReferenceEquals(offsets, lastStringOffsets) ||
+                (a440Cents != lastA440CentsOffset) ||
+                (semitoneOffset != lastSemitoneOffset) ||
+                (isBass != lastIsBass);
+
+            if (changed)
+            {
+                tunerInterface.SetSongTuning(offsets, a440Cents, semitoneOffset, isBass);
+                lastStringOffsets = offsets;
+                lastA440CentsOffset = a440Cents;
+                lastSemitoneOffset = semitoneOffset;
+                lastIsBass = isBass;
+            }
+        }
         int lastLoadedLoudness = 0;
 
         protected override void DrawContents()
@@ -1213,6 +1454,11 @@ namespace ChartPlayer
 
                         songPlayer.SeekTime(0);
                     }
+
+                    if (!endMenuShown)
+                    {
+                        ShowEndSongMenu();
+                    }
                 }
 
                 float newSecondFloat = songPlayer.CurrentSecond;
@@ -1245,6 +1491,7 @@ namespace ChartPlayer
 
             if ((fretScene != null) && tunerInterface.Visible)
             {
+                SyncTunerWithSongPlayer(songPlayer);
                 inputLevelDisplay.SetValue(ChartPlayerGame.Instance.Plugin.CurrentInputLevel);
                 tunerInterface.UpdateTuner(fretScene.NoteDetector.CurrentPitch);
             }
@@ -1424,36 +1671,48 @@ namespace ChartPlayer
             height = Layout.Current.Bounds.Height * .1f;
         }
 
-        public override bool HandleTouch(in Touch touch)
+public override bool HandleTouch(in Touch touch)
         {
             if (songPlayer == null)
                 return false;
 
-            float time = endTime * ((touch.Position.X - ContentBounds.X) / ContentBounds.Width);
+            float time = Math.Clamp(endTime * ((touch.Position.X - ContentBounds.X) / ContentBounds.Width), 0.0f, endTime);
 
-            if (IsDoubleTap(touch, this) && (sections.Count > 0))
+            if (IsDoubleTap(touch, this))
             {
-                foreach (SongSection section in sections)
+                SongPlayerInterface playerUi = SongPlayerInterface.Instance;
+
+                if (playerUi.LoopMarkerStartSecond == -1)
                 {
-                    if ((time >= section.StartTime) && (time < section.EndTime))
+                    playerUi.LoopMarkerStartSecond = time;
+                    playerUi.LoopMarkerEndSecond = -1;
+                }
+                else if (playerUi.LoopMarkerEndSecond == -1)
+                {
+                    if (Math.Abs(time - playerUi.LoopMarkerStartSecond) < 0.25f)
                     {
-                        if ((SongPlayerInterface.Instance.LoopMarkerStartSecond == section.StartTime) &&
-                            (SongPlayerInterface.Instance.LoopMarkerEndSecond == section.EndTime))
-                        {
-                            SongPlayerInterface.Instance.LoopMarkerStartSecond = -1;
-                            SongPlayerInterface.Instance.LoopMarkerEndSecond = -1;
-                        }
-                        else
-                        {
-                            SongPlayerInterface.Instance.LoopMarkerStartSecond = section.StartTime;
-                            SongPlayerInterface.Instance.LoopMarkerEndSecond = section.EndTime;
-
-                            songPlayer.SeekTime(section.StartTime);
-                        }
-
-                        break;
+                        playerUi.ClearLoopMarkers();
+                    }
+                    else if (time < playerUi.LoopMarkerStartSecond)
+                    {
+                        playerUi.LoopMarkerEndSecond = playerUi.LoopMarkerStartSecond;
+                        playerUi.LoopMarkerStartSecond = time;
+                        playerUi.SeekTime(playerUi.GetLoopLeadInStart());
+                    }
+                    else
+                    {
+                        playerUi.LoopMarkerEndSecond = time;
+                        playerUi.SeekTime(playerUi.GetLoopLeadInStart());
                     }
                 }
+                else
+                {
+                    // Loop already defined: start a fresh selection at the cursor
+                    playerUi.ClearLoopMarkers();
+                    playerUi.LoopMarkerStartSecond = time;
+                }
+
+                return true;
             }
             else
             {
@@ -1479,8 +1738,6 @@ namespace ChartPlayer
 
                 return true;
             }
-
-            return false;
         }
 
         public override void HandleInput(InputManager inputManager)

@@ -165,9 +165,16 @@ namespace ChartPlayer
             {
                 if (player != null)
                 {
-                    for (int lane = 0; lane <= numLanes; lane++)
+                    // Floor grid: always drawn, fainter when the grid is hidden
                     {
-                        DrawLaneTimeLine(lane, 0, currentTime - CurrentTimeOffset, endTime, whiteHalfAlpha);
+                        UIColor timeLineColor = whiteHalfAlpha;
+                        if (!ShowGrid)
+                            timeLineColor.A = 32;
+
+                        for (int lane = 0; lane <= numLanes; lane++)
+                        {
+                            DrawLaneTimeLine(lane, 0, currentTime - CurrentTimeOffset, endTime, timeLineColor);
+                        }
                     }
 
                     var allNotes = player.SongDrumNotes.Notes;

@@ -258,6 +258,7 @@ namespace ChartPlayer
                 throw new InvalidOperationException("Song has no audio file");
             }
 
+            SongSampleRate = audioMixer.SampleRate;
             SongLengthSeconds = (float)audioMixer.TotalTime.TotalSeconds;
 
             if (!audioVersion.IsPartsOwn)
@@ -396,9 +397,9 @@ namespace ChartPlayer
                     Math.Clamp((long)Math.Round(stretcher.Position), 0, totalSamples);
             }
 
-            if (LoadedLoudness > (Loudness.Length * .2f))
+            if ((LoadedLoudness > (Loudness.Length * .2f)) && (SongRMS > 1e-4f))
             {
-                float desiredGain = 0.25f / SongRMS;
+                float desiredGain = Math.Clamp(0.25f / SongRMS, 0.05f, 4.0f);
 
                 for (int i = 0; i < leftChannel.Length; i++)
                 {
@@ -450,7 +451,7 @@ namespace ChartPlayer
                 binLoud += left * left;
                 binLoud += right * right;
 
-                if ((currentOutputOffset % samplesPerBin) == 0)
+                if (((currentOutputOffset % samplesPerBin) == 0) && (LoadedLoudness < Loudness.Length))
                 {
                     Loudness[LoadedLoudness] = (float)Math.Sqrt(binLoud / (float)(samplesPerBin * 2));
 
@@ -473,7 +474,7 @@ namespace ChartPlayer
             // The song's rate as the resampler takes it: a sharp song read as a slower one plays at A440
             double sourceRate = audioMixer.SampleRate * GetResampleRatio();
 
-            if (PlaybackSampleRate == sourceRate)
+            if (Math.Abs(PlaybackSampleRate - sourceRate) < 1e-6)
             {
                 while (framesLeft > 0)
                 {
@@ -546,9 +547,9 @@ namespace ChartPlayer
                     Array.Clear(input[1], 0, frames);
                 }
 
-                int produced = leftResampler.Process(new ReadOnlySpan<float>(input[0], 0, frames), output[0]);
-
-                rightResampler.Process(new ReadOnlySpan<float>(input[1], 0, frames), output[1]);
+                int leftProduced = leftResampler.Process(new ReadOnlySpan<float>(input[0], 0, frames), output[0]);
+                int rightProduced = rightResampler.Process(new ReadOnlySpan<float>(input[1], 0, frames), output[1]);
+                int produced = Math.Min(leftProduced, rightProduced);
 
                 for (int i = 0; i < produced; i++)
                 {
