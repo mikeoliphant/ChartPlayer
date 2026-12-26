@@ -13,13 +13,22 @@ namespace ChartPlayer
         public double MaxFrequency { get; set; }
         public float CurrentPitch { get; private set; } = 0;
 
-        const int SpecFFTSize = 8192;
+        // Zero-padded spectrum: a SpecWindow-sized Hann window is zero-padded up to SpecFFTSize, improving
+        // frequency resolution (finer bins) for low-tuned guitars without lengthening the time window.
+        const int SpecWindow = 8192;
+        const int SpecFFTSize = 16384;
         const int CorrFFTSize = 4096;
 
         // Candidate pitches: at least this much correlation (the sum of x[n] * x[n + period]), which also keeps quiet
         // input and noise out
         const float MinCorrelation = 0.5f;
         const double MinPitchFrequency = 30;
+
+        // Gating and smoothing for CurrentPitch
+        const float MinClarity = 0.30f;
+        const float PeakFraction = 0.70f;
+        const double MinRmsDb = -80.0;
+        const double HoldMaxMs = 150.0;
 
         // The spectrum's peak needs this much for a note to count. 1.35 matches the threshold of 1 on PitchDetect's
         // spectrum, which averaged |Re + Im| and came out about 1.35 times lower than the true magnitude.
@@ -29,6 +38,8 @@ namespace ChartPlayer
         MagnitudeSpectrum<float> spectrumDetector;
         float[] fftData;
         float[] spectrum;
+        float[] padded;
+        float[] hannWindow;
         int msPerPass = 50;
 
         Stopwatch stopwatch = new Stopwatch();
@@ -39,16 +50,29 @@ namespace ChartPlayer
         PitchPeak<float>[] peaks = new PitchPeak<float>[16];
         SampleHistory<float>.SampleProcessDelegate copyDelegate;
 
+        double prevRmsDb = -100.0;
+        int skipPasses = 0;
+        double holdTimerMs = 0.0;
+        double smoothedCents = 0.0;
+        bool hasSmoothed = false;
+        readonly double[] medianBuf = new double[5];
+        int medianIdx = 0;
+
         public NoteDetector(int sampleRate)
         {
             pitchDetector = new();
             pitchDetector.Init(sampleRate, CorrFFTSize);
 
             spectrumDetector = new();
-            spectrumDetector.Init(SpecFFTSize, SpectrumWindow.Hann);
+            spectrumDetector.Init(SpecFFTSize, SpectrumWindow.Rectangular);
 
-            fftData = new float[Math.Max(SpecFFTSize, CorrFFTSize)];
+            fftData = new float[Math.Max(SpecWindow, CorrFFTSize)];
             spectrum = new float[spectrumDetector.NumBins];
+            padded = new float[SpecFFTSize];
+            hannWindow = new float[SpecWindow];
+
+            for (int i = 0; i < SpecWindow; i++)
+                hannWindow[i] = 0.5f * (1.0f - MathF.Cos(2.0f * MathF.PI * i / (SpecWindow - 1)));
 
             copyDelegate = CopyAudio;
         }
@@ -82,7 +106,7 @@ namespace ChartPlayer
 
         double GetBin(double frequency)
         {
-            return (fftData.Length * (frequency / ChartPlayerGame.Instance.Plugin.Host.SampleRate));
+            return (SpecFFTSize * (frequency / ChartPlayerGame.Instance.Plugin.Host.SampleRate));
         }
 
         void CopyAudio(ReadOnlySpan<float> samples, int offset)
@@ -93,50 +117,132 @@ namespace ChartPlayer
             }
         }
 
+        static double Median5(double[] values)
+        {
+            Span<double> tmp = stackalloc double[5];
+            values.AsSpan().CopyTo(tmp);
+            tmp.Sort();
+            return tmp[2];
+        }
+
         void UpdateFFT()
         {
             SampleHistory<float> history = ChartPlayerGame.Instance.Plugin.SampleHistory;
 
-            history.Process(copyDelegate, Math.Max(SpecFFTSize, CorrFFTSize));
+            history.Process(copyDelegate, Math.Max(SpecWindow, CorrFFTSize));
 
             int offset = fftData.Length - CorrFFTSize;
 
-            float newPitch = 0;
+            ReadOnlySpan<float> corrWindow = new ReadOnlySpan<float>(fftData, offset, CorrFFTSize);
 
-            numPeaks = pitchDetector.DetectPeaks(new ReadOnlySpan<float>(fftData, offset, CorrFFTSize), peaks, MinCorrelation,
-                MinPitchFrequency);
+            numPeaks = pitchDetector.DetectPeaks(corrWindow, peaks, MinCorrelation, MinPitchFrequency);
 
             // Unused entries are zero: the checks below go over the whole array
             Array.Clear(peaks, numPeaks, peaks.Length - numPeaks);
 
-            if (numPeaks > 0)
+            double sumSq = 0.0;
+            for (int i = 0; i < corrWindow.Length; i++)
+                sumSq += (double)corrWindow[i] * corrWindow[i];
+
+            double rms = Math.Sqrt(sumSq / corrWindow.Length);
+            double rmsDb = 20.0 * Math.Log10(Math.Max(rms, 1e-9));
+            bool pickHit = (rmsDb - prevRmsDb) > 8.0;
+            prevRmsDb = rmsDb;
+
+            if (pickHit)
+                skipPasses = 1; // msPerPass is 50 ms, so 1 pass skips the pick transient
+
+            if (skipPasses > 0)
             {
-                if (CurrentPitch != 0)
+                skipPasses--;
+            }
+            else
+            {
+                int chosen = -1;
+
+                if (rmsDb > MinRmsDb && numPeaks > 0)
                 {
+                    float maxCorr = 0.0f;
                     for (int i = 0; i < numPeaks; i++)
                     {
-                        if (Math.Abs(NoteUtil.GetSemitoneDifference(CurrentPitch, peaks[i].Frequency)) < 0.5)
-                        {
-                            newPitch = peaks[i].Frequency;
+                        if (peaks[i].Clarity >= MinClarity && peaks[i].Correlation > maxCorr)
+                            maxCorr = peaks[i].Correlation;
+                    }
 
-                            break;
+                    if (maxCorr > 0.0f)
+                    {
+                        float threshold = maxCorr * PeakFraction;
+
+                        // peaks is ordered highest frequency first
+                        for (int i = 0; i < numPeaks; i++)
+                        {
+                            if (peaks[i].Clarity < MinClarity)
+                                continue;
+
+                            float score = peaks[i].Correlation;
+                            if (CurrentPitch > 0 && Math.Abs(NoteUtil.GetSemitoneDifference(CurrentPitch, peaks[i].Frequency)) < 0.6)
+                                score *= 1.08f;
+
+                            if (score >= threshold)
+                            {
+                                chosen = i;
+                                break;
+                            }
                         }
                     }
+
                 }
 
-                if (newPitch == 0)
+                if (chosen >= 0)
                 {
-                    float maxPeak = peaks.Select(p => p.Correlation).Max();
+                    holdTimerMs = 0.0;
+                    double cents = 6900.0 + 1200.0 * Math.Log2(peaks[chosen].Frequency / 440.0);
+                    medianBuf[medianIdx++ % medianBuf.Length] = cents;
 
-                    newPitch = peaks.Where(p => p.Correlation > (maxPeak * 0.25f)).FirstOrDefault().Frequency;
+                    if (!hasSmoothed)
+                    {
+                        Array.Fill(medianBuf, cents);
+                        smoothedCents = cents;
+                        hasSmoothed = true;
+                    }
+                    else
+                    {
+                        double med = Median5(medianBuf);
+                        if (Math.Abs(med - smoothedCents) > 65.0)
+                        {
+                            Array.Fill(medianBuf, med);
+                            smoothedCents = med;
+                        }
+                        else
+                        {
+                            double alpha = Math.Abs(med - smoothedCents) < 15.0 ? 0.18 : 0.55;
+                            smoothedCents += alpha * (med - smoothedCents);
+                        }
+                    }
+
+                    CurrentPitch = (float)(440.0 * Math.Pow(2.0, (smoothedCents - 6900.0) / 1200.0));
+                }
+                else
+                {
+                    holdTimerMs += msPerPass;
+                    if (holdTimerMs >= HoldMaxMs)
+                    {
+                        hasSmoothed = false;
+                        CurrentPitch = 0;
+                    }
                 }
             }
 
-            CurrentPitch = newPitch;
+            // Zero-pad: Hann-window the last SpecWindow samples, then pad with zeros up to SpecFFTSize
+            offset = fftData.Length - SpecWindow;
 
-            offset = fftData.Length - SpecFFTSize;
+            for (int i = 0; i < SpecWindow; i++)
+                padded[i] = fftData[offset + i] * hannWindow[i];
 
-            spectrumDetector.Compute(new ReadOnlySpan<float>(fftData, offset, SpecFFTSize), spectrum);
+            for (int i = SpecWindow; i < SpecFFTSize; i++)
+                padded[i] = 0.0f;
+
+            spectrumDetector.Compute(new ReadOnlySpan<float>(padded), spectrum);
         }
 
         // A frequency's peak is at its nearest bin (or the next one, within 0.4 of a bin)
@@ -144,6 +250,21 @@ namespace ChartPlayer
         {
             return topX.Contains((int)Math.Round(bin)) || topX.Contains((int)Math.Round(bin - 0.4)) ||
                 topX.Contains((int)Math.Round(bin + 0.4));
+        }
+
+        // Like IsPeak, but allows a tolerance of +/- toleranceBins bins around the expected bin, which helps
+        // with low-tuned guitars where the fundamental lands between FFT bins.
+        bool IsPeakNear(double bin, int toleranceBins)
+        {
+            int rounded = (int)Math.Round(bin);
+
+            for (int d = -toleranceBins; d <= toleranceBins; d++)
+            {
+                if (topX.Contains(rounded + d))
+                    return true;
+            }
+
+            return false;
         }
 
         bool IsCloseEnough(float pitch, float desiredPitch)
@@ -215,15 +336,28 @@ namespace ChartPlayer
                 }
             }
 
-            for(int pos = 0; pos < numFreqs; pos++)
+            // For chords (especially on low-tuned guitars) the fundamental of a low string is often weak or
+            // slightly off-bin, so we allow a small tolerance (about half a semitone) around each expected
+            // frequency and only require most (not necessarily all) of the chord's notes to be present.
+            int found = 0;
+
+            for (int pos = 0; pos < numFreqs; pos++)
             {
                 double bin = GetBin(frequencies[pos]);
 
-                if (!IsPeak(bin) && !IsPeak(bin / 2) && !IsPeak(bin / 4) && !IsPeak(bin * 2))
-                    return false;
+                bool present = IsPeakNear(bin, 2) || IsPeakNear(bin / 2, 2) || IsPeakNear(bin / 4, 2) || IsPeakNear(bin * 2, 2);
+
+                if (present)
+                    found++;
             }
 
-            return true;
+            // Require at least ceil(numFreqs * 0.75) notes (so a 4-note chord needs 3, a 2-note chord needs 2)
+            int required = (int)Math.Ceiling(numFreqs * 0.75);
+
+            if (required < 1)
+                required = 1;
+
+            return found >= required;
         }
     }
 }

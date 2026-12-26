@@ -22,6 +22,8 @@ namespace ChartPlayer
         public int NumNotesDetected { get; protected set; } = 0;
         public int NumNotesTotal { get; protected set; } = 0;
         public float CurrentBPM { get; protected set; } = 0;
+        public bool ShowGrid { get; set; } = true;
+        public bool ShowNotes { get; set; } = true;
         public bool LeftyMode
         {
             get => lefyMode;
@@ -184,7 +186,8 @@ namespace ChartPlayer
         public virtual void DrawBeat(float timeOffset, bool isMeasure)
         {
             UIColor lineColor = UIColor.White;
-            lineColor.A = isMeasure ? (byte)128 : (byte)64;
+            // When the grid is hidden, keep a faint floor grid
+            lineColor.A = ShowGrid ? (isMeasure ? (byte)128 : (byte)64) : (isMeasure ? (byte)16 : (byte)8);
 
             DrawHorizontalLine(highwayStartX, highwayEndX, timeOffset, 0, lineColor, isMeasure ? .12f : .08f);
 

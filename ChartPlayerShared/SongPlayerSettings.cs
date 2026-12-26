@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Data;
@@ -32,6 +32,10 @@ namespace ChartPlayer
         public bool MutePartStems { get; set; } = false;
         public ESongTuningMode SongTuningMode { get; set; } = ESongTuningMode.A440;
         public bool BassUsingGuitar { get; set; } = false;
+        public bool ShowGrid { get; set; } = true;
+        public bool ShowNotes { get; set; } = true;
+        public EHighwayCameraMode HighwayCameraMode { get; set; } = EHighwayCameraMode.Dynamic;
+        public List<VisualEffectConfig> VisualEffects { get; set; }
         public float NoteDisplaySeconds { get; set; } = 3;
         public float DrumsNoteDisplaySeconds { get; set; } = 3;
         public float KeysNoteDisplaySeconds { get; set; } = 3;
@@ -57,6 +61,32 @@ namespace ChartPlayer
         public bool VoiceControl { get; set; } = false;
         public bool VoiceInputRight { get; set; } = true;
         public string VoiceModelPath { get; set; } = null;
+
+        public void ApplyToScene(ChartScene3D scene)
+        {
+            if (scene == null)
+                return;
+
+            scene.LeftyMode = LeftyMode;
+            scene.ShowGrid = ShowGrid;
+            scene.ShowNotes = ShowNotes;
+
+            if (scene is FretPlayerScene3D fretScene)
+            {
+                scene.NoteDisplaySeconds = NoteDisplaySeconds;
+                fretScene.HighwayCamera.Mode = HighwayCameraMode;
+                VisualEffects = VisualEffectStack.NormalizeConfigs(VisualEffects);
+                fretScene.EffectStack.ApplyConfigs(VisualEffects);
+            }
+            else if (scene is KeysPlayerScene3D)
+            {
+                scene.NoteDisplaySeconds = KeysNoteDisplaySeconds;
+            }
+            else
+            {
+                scene.NoteDisplaySeconds = DrumsNoteDisplaySeconds;
+            }
+        }
 
         /// <summary>The CC value for a shift in semitones, over the receiving parameter's range.</summary>
         public int GetTuningMidiValue(int semitones)
@@ -93,7 +123,7 @@ namespace ChartPlayer
             AddInput(new DialogInput { Text = "Apply", Action = Apply, CloseOnInput = true });
             AddInput(new DialogInput { Text = "Save as Default", Action = SaveDefault, CloseOnInput = false });
             AddInput(new DialogInput { Text = "Restore Default", Action = RestoreDefault, CloseOnInput = false });
-            AddInput(new DialogInput { Text = "Cancel", CloseOnInput = true, IsCancel = true });
+            AddInput(new DialogInput { Text = "Cancel", Action = Cancel, CloseOnInput = true, IsCancel = true });
         }
 
         void UpdateDisplay()
@@ -101,10 +131,17 @@ namespace ChartPlayer
             TabPanel tabPanel = new TabPanel();
             SetContents(tabPanel);
 
-            tabPanel.AddTab("General", GeneralTab());
-            tabPanel.AddTab("Guitar", GuitarTab());
-            tabPanel.AddTab("Drums", DrumsTab());
-            tabPanel.AddTab("Voice", VoiceTab());
+            tabPanel.AddTab("General", WrapScrollable(GeneralTab()));
+            tabPanel.AddTab("Guitar", WrapScrollable(GuitarTab()));
+            tabPanel.AddTab("Drums", WrapScrollable(DrumsTab()));
+            tabPanel.AddTab("Voice", WrapScrollable(VoiceTab()));
+            tabPanel.AddTab("Visual", WrapScrollable(VisualTab()));
+        }
+
+        UIElement WrapScrollable(UIElement content)
+        {
+            float maxHeight = Math.Clamp(Layout.Current.Bounds.Height * 0.56f, 260f, 520f);
+            return new ScrollableVerticalPanel(content, maxHeight);
         }
 
         UIElement GeneralTab()
@@ -283,6 +320,51 @@ namespace ChartPlayer
             return vStack;
         }
 
+        UIElement VisualTab()
+        {
+            VerticalStack vStack = new VerticalStack() { ChildSpacing = 10, HorizontalAlignment = EHorizontalAlignment.Stretch };
+
+            vStack.Children.Add(CreateTextToggleOption("ShowGrid", newSettings, "Show grid on highway: ", "Show", "Hide"));
+            vStack.Children.Add(CreateTextToggleOption("ShowNotes", newSettings, "Show fret numbers under notes: ", "Show", "Hide"));
+            vStack.Children.Add(CreateCameraModeOption(newSettings));
+            vStack.Children.Add(new VisualEffectsSettingsPanel(newSettings));
+
+            return vStack;
+        }
+
+        UIElement CreateCameraModeOption(SongPlayerSettings settings)
+        {
+            HorizontalStack hStack = new HorizontalStack()
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                ChildSpacing = 20
+            };
+
+            hStack.Children.Add(new TextBlock("Camera Mode:") { VerticalAlignment = EVerticalAlignment.Center });
+            hStack.Children.Add(new UIElement { HorizontalAlignment = EHorizontalAlignment.Stretch });
+
+            DropDown<EHighwayCameraMode> dropDown = new DropDown<EHighwayCameraMode>()
+            {
+                HorizontalAlignment = EHorizontalAlignment.Left,
+                DesiredWidth = 140
+            };
+
+            dropDown.SetItems(Enum.GetValues<EHighwayCameraMode>().Select(mode => (mode.ToString(), mode)));
+            dropDown.SelectValue(mode => mode == settings.HighwayCameraMode);
+
+            dropDown.SelectAction = delegate
+            {
+                settings.HighwayCameraMode = dropDown.Value;
+                if (ChartPlayerGame.Instance.Scene3D is FretPlayerScene3D fretScene)
+                {
+                    fretScene.HighwayCamera.Mode = dropDown.Value;
+                }
+            };
+
+            hStack.Children.Add(dropDown);
+            return hStack;
+        }
+
         void ShowDrumMidiConfig()
         {
             ChartPlayerGame.Instance.Plugin.IsMouseVisible = true;
@@ -290,6 +372,15 @@ namespace ChartPlayer
             midiEditor.CloseAction = Test;
 
             Layout.Current.ShowPopup(midiEditor);
+        }
+
+        void Cancel()
+        {
+            // Revert the immediately-applied visual settings if the user cancels
+            if (ChartPlayerGame.Instance.Scene3D is ChartScene3D scene)
+            {
+                oldSettings.ApplyToScene(scene);
+            }
         }
 
         void Test()
@@ -318,6 +409,15 @@ namespace ChartPlayer
                 ClickAction = delegate
                 {
                     prop.SetValue(obj, !(bool)prop.GetValue(obj));
+
+                    // Apply visual toggles immediately, without needing "Apply"
+                    if (ChartPlayerGame.Instance.Scene3D is ChartScene3D scene)
+                    {
+                        if (property == "ShowGrid")
+                            scene.ShowGrid = (bool)prop.GetValue(obj);
+                        else if (property == "ShowNotes")
+                            scene.ShowNotes = (bool)prop.GetValue(obj);
+                    }
 
                     // The two texts can differ in width
                     Layout.Current.UpdateLayout();
@@ -465,6 +565,12 @@ namespace ChartPlayer
         {
             foreach (PropertyInfo property in typeof(SongPlayerSettings).GetProperties().Where(p => p.CanWrite))
             {
+                if (property.Name == nameof(SongPlayerSettings.VisualEffects))
+                {
+                    toSettings.VisualEffects = VisualEffectStack.NormalizeConfigs(fromSettings.VisualEffects);
+                    continue;
+                }
+
                 property.SetValue(toSettings, property.GetValue(fromSettings, null), null);
             }
         }
@@ -490,11 +596,14 @@ namespace ChartPlayer
 
         void RestoreDefault()
         {
-            newSettings = SongPlayerInterface.Instance.LoadDefaultOptions();
+            SongPlayerSettings defaults = SongPlayerInterface.Instance.LoadDefaultOptions();
+            SongPlayerSettingsInterface replacement = new SongPlayerSettingsInterface(defaults)
+            {
+                ApplyAction = ApplyAction
+            };
 
-            UpdateDisplay();
-
-            Layout.Current.UpdateLayout();
+            Layout.Current.ClosePopup(this);
+            Layout.Current.ShowPopup(replacement);
         }
 
         void SelectSongPath()
